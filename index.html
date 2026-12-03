@@ -2,585 +2,324 @@
 <html lang="pl" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <!-- viewport-fit=cover pozwala dopasować treść pod Dynamic Island / notch / pasek gestów -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-
-  <!-- Meta tagi PWA / iOS -->
-  <meta name="theme-color" content="#090d16" />
-  <meta name="apple-mobile-web-app-title" content="InfinityApp" />
+  <title>InfinityApp — Nawodnienie, Kalorie AI, Plan i Trenerzy</title>
+  <meta name="theme-color" content="#0b0f17" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="InfinityApp — licznik wody, kalorie ze zdjęcia z AI, plan treningowy i analiza techniki ćwiczeń wideo na iOS, Android i Windows." />
+  <meta name="apple-mobile-web-app-title" content="InfinityApp" />
+  <link id="dynamic-manifest" rel="manifest" />
 
-  <!-- Ikona dla iOS (w produkcji docelowo statyczny plik PNG 180x180 np. /icons/apple-touch-icon-180x180.png) -->
-  <link
-    id="apple-touch-icon-link"
-    rel="apple-touch-icon"
-    sizes="180x180"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23090d16'/%3E%3Ccircle cx='90' cy='90' r='58' fill='%2310b981' fill-opacity='0.14'/%3E%3Cpath d='M52 90c0-14 10-24 22-24 18 0 28 48 46 48 12 0 22-10 22-24s-10-24-22-24c-18 0-28 48-46 48-12 0-22-10-22-24z' fill='none' stroke='%2334d399' stroke-width='11' stroke-linecap='round'/%3E%3C/svg%3E"
-  />
-
-  <!-- Link do manifestu PWA uzupełniany dynamicznie przez JS (Blob URL), aby uniknąć błędów 404 w podglądzie -->
-  <link id="dynamic-manifest-link" rel="manifest" href="" />
-
-  <title>InfinityApp — Zdrowie i Trening</title>
-
-  <!-- Czcionka Inter oraz Tailwind CSS -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-
   <script>
-    // Konfiguracja kolorów i typografii Tailwind dla motywu sportowego dark slate + emerald
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-          },
           colors: {
             surface: {
-              950: '#060911',
-              900: '#090d16',
-              850: '#0f1624',
-              800: '#151e30',
-              700: '#1e2b42',
-            },
-            accent: {
-              400: '#34d399',
-              500: '#10b981',
-              600: '#059669',
+              950: '#070a10',
+              900: '#0b0f17',
+              850: '#111724',
+              800: '#172033',
             },
           },
         },
       },
     };
   </script>
-
   <style>
-    :root {
-      --safe-top: env(safe-area-inset-top, 0px);
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
-      --safe-left: env(safe-area-inset-left, 0px);
-      --safe-right: env(safe-area-inset-right, 0px);
-    }
-
     html, body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background-color: #090d16;
+      background-color: #070a10;
       color: #f8fafc;
       -webkit-tap-highlight-color: transparent;
-      overscroll-behavior-y: none;
     }
-
-    .safe-pt {
-      padding-top: calc(1rem + var(--safe-top));
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
     }
-
-    .safe-pb-nav {
-      padding-bottom: calc(5.5rem + var(--safe-bottom));
-    }
-
-    .safe-bottom-bar {
-      padding-bottom: calc(0.65rem + var(--safe-bottom));
-    }
-
-    /* Subtelny pasek przewijania */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #090d16;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #1e2b42;
-      border-radius: 9999px;
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
   </style>
 </head>
+<body class="min-h-screen bg-surface-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
-<body class="bg-surface-900 text-slate-100 min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
-  <!-- Kontener główny aplikacji -->
-  <div id="app" class="max-w-3xl mx-auto min-h-screen flex flex-col relative px-4 sm:px-6 safe-pt safe-pb-nav">
+  <!-- Komunikaty powiadomień (znikają automatycznie po 5 sekundach) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
 
-    <!-- Górny pasek aplikacji -->
-    <header class="flex items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-          <!-- Logo InfinityApp SVG -->
-          <svg class="w-6 h-6 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
-            <path d="M5.5 12c0-2.5 2-4.5 4.5-4.5 3.5 0 5.5 9 9 9 2.5 0 4.5-2 4.5-4.5S21.5 7.5 19 7.5c-3.5 0-5.5 9-9 9-2.5 0-4.5-2-4.5-4.5z" transform="translate(-2.25 0) scale(0.95)" />
-          </svg>
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">VitalioFit</h1>
-            <span id="pwa-mode-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700/80 shrink-0">
-              Przeglądarka
-            </span>
+  <div class="min-h-screen flex flex-col pb-24">
+    <!-- Nagłówek aplikacji -->
+    <header class="sticky top-0 z-30 bg-surface-950/90 backdrop-blur border-b border-slate-800/80">
+      <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-extrabold text-lg shrink-0">
+            ∞
           </div>
-          <p id="today-date-label" class="text-xs text-slate-400 truncate">Ładowanie daty...</p>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">InfinityApp</h1>
+            <p id="header-date" class="text-xs text-slate-400 truncate"></p>
+          </div>
         </div>
-      </div>
 
-      <!-- Szybkie podsumowanie dnia (woda + kcal) -->
-      <div class="flex items-center gap-2 shrink-0">
-        <div class="hidden sm:flex flex-col items-end bg-surface-850 border border-slate-800 rounded-xl px-3 py-1.5">
-          <span class="text-[11px] text-slate-400">Dzisiaj</span>
-          <span id="header-kcal-summary" class="text-xs font-semibold text-emerald-400">0 kcal</span>
-        </div>
         <button
-          id="open-manifest-info-btn"
+          id="reset-day-btn"
           type="button"
-          class="p-2.5 rounded-xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-slate-800 text-slate-300 transition"
-          title="Konfiguracja PWA i ekran główny"
-          aria-label="Konfiguracja PWA i ekran główny"
+          class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-surface-850 hover:bg-surface-800 text-slate-300 border border-slate-800 transition shrink-0"
         >
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
-          </svg>
+          Reset dnia
         </button>
       </div>
     </header>
 
-    <!-- Komunikat systemowy / toast zamiast alert() — znika automatycznie po 5 s -->
-    <div id="status-toast" role="status" aria-live="polite" class="hidden mt-3 rounded-2xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-3 transition">
-      <span id="status-toast-text"></span>
-      <button id="close-toast-btn" type="button" class="text-xs opacity-75 hover:opacity-100 px-2 py-1 rounded-lg">
-        Zamknij
-      </button>
-    </div>
-
-    <!-- Baner instrukcji dodania do ekranu głównego na iOS -->
-    <section
-      id="ios-install-banner"
-      class="hidden mt-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-surface-850 to-surface-850 border border-emerald-500/35 p-4 shadow-lg"
-    >
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-start gap-3">
-          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
-            </svg>
-          </div>
-          <div>
-            <h2 class="text-sm font-semibold text-white">Dodaj InfinityApp na ekran główny iPhone’a</h2>
-            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-              W Safari kliknij ikonę <span class="font-semibold text-emerald-300">Udostępnij</span> (kwadrat ze strzałką), a następnie wybierz <span class="font-semibold text-emerald-300">„Do ekranu początkowego”</span>, aby uruchamiać aplikację pełnoekranowo.
-            </p>
-          </div>
-        </div>
-        <button
-          id="dismiss-ios-banner-btn"
-          type="button"
-          class="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/80 transition shrink-0"
-        >
-          Ukryj
+    <!-- Baner informacyjny dla iOS / PWA -->
+    <div id="ios-install-banner" class="hidden max-w-3xl w-full mx-auto px-4 pt-3">
+      <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 flex items-center justify-between gap-3">
+        <p class="text-xs text-emerald-100 leading-relaxed">
+          Na iPhone możesz dodać aplikację na ekran główny: kliknij <strong>Udostępnij</strong> w Safari, a potem <strong>Dodaj do ekranu początkowego</strong>.
+        </p>
+        <button id="dismiss-ios-banner-btn" type="button" class="text-xs font-bold text-emerald-300 hover:text-white shrink-0">
+          OK
         </button>
       </div>
-    </section>
+    </div>
 
-    <!-- Główny obszar zakładek -->
-    <main class="flex-1 pt-5">
+    <!-- Zawartość głównych widoków -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-5 space-y-5">
 
-      <!-- WIDOK 1: GŁÓWNY / LICZNIK WODY -->
+      <!-- WIDOK 1: WODA I PODSUMOWANIE -->
       <div id="view-water" class="space-y-5">
-        <!-- Karta licznika wody -->
-        <section class="rounded-3xl bg-surface-850 border border-slate-800/90 p-5 sm:p-6 shadow-xl">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Nawodnienie</span>
-              <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Dzisiejszy bilans wody</h2>
+              <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Nawodnienie</span>
+              <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Dzienne spożycie wody</h2>
             </div>
-            <div class="flex items-center gap-2">
-              <label for="water-goal-input" class="text-xs text-slate-400">Cel (ml):</label>
-              <input
-                id="water-goal-input"
-                type="number"
-                min="500"
-                max="8000"
-                step="100"
-                value="2500"
-                class="w-24 rounded-xl bg-surface-900 border border-slate-700 px-2.5 py-1.5 text-sm font-semibold text-white text-right focus:outline-none focus:border-emerald-500"
-              />
+            <div class="text-right">
+              <div id="water-summary-label" class="text-lg sm:text-xl font-extrabold text-sky-300">0 / 2500 ml</div>
+              <div id="water-percent-label" class="text-xs text-slate-400">0% celu</div>
             </div>
           </div>
 
-          <!-- Główna wartość i pasek postępu -->
-          <div class="flex items-end justify-between gap-4 mb-3">
-            <div>
-              <span id="water-current-ml" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">0</span>
-              <span id="water-goal-label" class="text-sm sm:text-base text-slate-400 ml-1.5">/ 2500 ml</span>
-            </div>
-            <span id="water-percent-label" class="text-lg font-bold text-emerald-400">0%</span>
+          <div class="w-full h-3.5 rounded-full bg-surface-950 border border-slate-800 overflow-hidden mt-4">
+            <div id="water-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
           </div>
 
-          <div class="w-full h-3.5 rounded-full bg-surface-950 overflow-hidden border border-slate-800 mb-5">
-            <div
-              id="water-progress-bar"
-              class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
-              style="width: 0%"
-            ></div>
-          </div>
-
-          <!-- Szybkie przyciski dolewania wody -->
-          <div class="grid grid-cols-3 gap-2.5 sm:gap-3 mb-4">
-            <button
-              type="button"
-              data-add-water="200"
-              class="water-add-btn py-3.5 px-3 rounded-2xl bg-surface-800 hover:bg-emerald-500/15 active:scale-[0.98] border border-slate-700/80 hover:border-emerald-500/50 font-semibold text-sm sm:text-base text-white transition"
-            >
+          <div class="grid grid-cols-3 gap-2.5 mt-5">
+            <button type="button" data-water-add="200" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sm font-bold text-sky-200 transition">
               +200 ml
             </button>
-            <button
-              type="button"
-              data-add-water="250"
-              class="water-add-btn py-3.5 px-3 rounded-2xl bg-surface-800 hover:bg-emerald-500/15 active:scale-[0.98] border border-slate-700/80 hover:border-emerald-500/50 font-semibold text-sm sm:text-base text-white transition"
-            >
-              +250 ml
+            <button type="button" data-water-add="350" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sm font-bold text-sky-200 transition">
+              +350 ml
             </button>
-            <button
-              type="button"
-              data-add-water="500"
-              class="water-add-btn py-3.5 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] font-bold text-sm sm:text-base text-slate-950 shadow-md shadow-emerald-500/20 transition"
-            >
+            <button type="button" data-water-add="500" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sm font-bold text-sky-200 transition">
               +500 ml
             </button>
           </div>
 
-          <!-- Własna ilość ml + cofanie i reset -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-800/80">
-            <form id="custom-water-form" class="flex items-center gap-2 flex-1">
-              <input
-                id="custom-water-input"
-                type="number"
-                min="1"
-                max="3000"
-                placeholder="Własna ilość (ml)"
-                class="flex-1 rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-              />
-              <button
-                type="submit"
-                class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-sm font-semibold text-emerald-300 transition shrink-0"
-              >
-                Dodaj
-              </button>
-            </form>
+          <form id="custom-water-form" class="flex items-center gap-2 mt-3">
+            <input
+              id="custom-water-input"
+              type="number"
+              min="10"
+              max="3000"
+              step="10"
+              placeholder="Własna ilość ml (np. 250)"
+              class="flex-1 rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+            />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-sm font-bold text-slate-950 transition">
+              Dodaj
+            </button>
+          </form>
 
-            <div class="flex items-center gap-2">
-              <button
-                id="undo-water-btn"
-                type="button"
-                class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-surface-900 hover:bg-surface-800 border border-slate-800 text-xs font-medium text-slate-300 transition"
-              >
-                Cofnij wpis
-              </button>
-              <button
-                id="reset-water-btn"
-                type="button"
-                class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-surface-900 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/40 text-xs font-medium text-rose-300 transition"
-              >
-                Reset
-              </button>
-            </div>
+          <form id="water-goal-form" class="flex items-center gap-2 mt-4 pt-4 border-t border-slate-800/80">
+            <label for="water-goal-input" class="text-xs text-slate-400 shrink-0">Cel dzienny (ml):</label>
+            <input
+              id="water-goal-input"
+              type="number"
+              min="500"
+              max="8000"
+              step="50"
+              class="w-28 rounded-xl bg-surface-900 border border-slate-700 px-3 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+            />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+              Zapisz cel
+            </button>
+          </form>
+
+          <div class="mt-5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Historia dzisiejszych wpisów</h3>
+            <ul id="water-history-list" class="space-y-1.5 text-sm text-slate-300"></ul>
           </div>
         </section>
 
-        <!-- Kafelki szybkiego dostępu do pozostałych modułów -->
-        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <button
-            type="button"
-            data-jump-tab="calories"
-            class="jump-tab-btn text-left rounded-2xl bg-surface-850 hover:bg-surface-800/90 border border-slate-800 p-4 transition group"
-          >
-            <div class="text-xs font-medium text-emerald-400 mb-1">AI Posiłki</div>
-            <div id="dashboard-kcal-val" class="text-lg font-bold text-white group-hover:text-emerald-300 transition">0 kcal</div>
-            <p class="text-xs text-slate-400 mt-1">Zrób zdjęcie lub wybierz z galerii →</p>
-          </button>
-
-          <button
-            type="button"
-            data-jump-tab="workout"
-            class="jump-tab-btn text-left rounded-2xl bg-surface-850 hover:bg-surface-800/90 border border-slate-800 p-4 transition group"
-          >
-            <div class="text-xs font-medium text-emerald-400 mb-1">Plan treningowy</div>
-            <div id="dashboard-workout-val" class="text-lg font-bold text-white group-hover:text-emerald-300 transition">0 / 4 ćwiczeń</div>
-            <p class="text-xs text-slate-400 mt-1">Otwórz plan i odhaczaj serie →</p>
-          </button>
-
-          <button
-            type="button"
-            data-jump-tab="video"
-            class="jump-tab-btn text-left rounded-2xl bg-surface-850 hover:bg-surface-800/90 border border-slate-800 p-4 transition group"
-          >
-            <div class="text-xs font-medium text-emerald-400 mb-1">Analiza wideo AI</div>
-            <div class="text-lg font-bold text-white group-hover:text-emerald-300 transition">Technika ruchu</div>
-            <p class="text-xs text-slate-400 mt-1">Wgraj filmik z ćwiczenia →</p>
-          </button>
+        <section class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-surface-850 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">Zapisane kalorie dziś</div>
+            <div id="summary-calories-value" class="text-xl font-extrabold text-emerald-400 mt-1">0 kcal</div>
+          </div>
+          <div class="rounded-2xl bg-surface-850 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">Ukończone serie dzisiaj</div>
+            <div id="summary-sets-value" class="text-xl font-extrabold text-sky-400 mt-1">0 serii</div>
+          </div>
         </section>
       </div>
 
-      <!-- WIDOK 2: KALORIE ZE ZDJĘCIA (AI) -->
+      <!-- WIDOK 2: KALORIE AI -->
       <div id="view-calories" class="hidden space-y-5">
         <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
-          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Moduł AI • Żywienie</span>
-          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Liczenie kalorii ze zdjęcia</h2>
-          <p class="text-sm text-slate-400 mt-1">
-            Wybierz zdjęcie posiłku (na telefonie otworzy się aparat lub galeria), dodaj krótki opis i przetestuj szacowanie makroskładników.
-          </p>
-
-          <!-- Wybór zdjęcia i kontekst -->
-          <div class="mt-5 space-y-4">
-            <label
-              for="meal-photo-input"
-              class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 bg-surface-900/70 p-6 cursor-pointer transition text-center"
-            >
-              <svg class="w-9 h-9 text-emerald-400 mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
-              </svg>
-              <span id="meal-file-label" class="text-sm font-semibold text-white">Kliknij, aby wybrać lub zrobić zdjęcie posiłku</span>
-              <span class="text-xs text-slate-400 mt-1">Obsługiwane formaty: JPG, PNG, WEBP, HEIC (zależnie od urządzenia)</span>
-              <input id="meal-photo-input" type="file" accept="image/*" capture="environment" class="sr-only" />
-            </label>
-
-            <!-- Podgląd zdjęcia -->
-            <div id="meal-preview-box" class="hidden rounded-2xl overflow-hidden border border-slate-800 bg-surface-900">
-              <img id="meal-preview-img" src="" alt="Podgląd posiłku" class="w-full max-h-64 object-cover" />
-            </div>
-
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label for="meal-context-input" class="block text-xs font-medium text-slate-300 mb-1.5">
-                Dodatkowy kontekst dla AI (opcjonalnie)
-              </label>
-              <input
-                id="meal-context-input"
-                type="text"
-                placeholder="np. zjem 70% porcji, kurczak grillowany, bez oliwy w sosie"
-                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-              />
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Kalkulator posiłku</span>
+              <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Szacowanie kalorii i makro</h2>
             </div>
+            <div class="text-right">
+              <div class="text-xs text-slate-400">Suma posiłku</div>
+              <div id="meal-total-kcal" class="text-xl font-extrabold text-emerald-400">0 kcal</div>
+            </div>
+          </div>
 
+          <div id="meal-macros-summary" class="grid grid-cols-3 gap-2.5 mt-4 text-center"></div>
+
+          <div id="meal-ingredients-list" class="space-y-2.5 mt-5"></div>
+
+          <form id="add-ingredient-form" class="mt-5 pt-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <input
+              id="ingredient-name-input"
+              type="text"
+              placeholder="Nazwa składnika (np. Owsianka)"
+              class="sm:col-span-5 rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+            />
+            <input
+              id="ingredient-grams-input"
+              type="number"
+              min="1"
+              max="5000"
+              placeholder="Gramy"
+              class="sm:col-span-2 rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+            />
+            <input
+              id="ingredient-kcal-input"
+              type="number"
+              min="0"
+              max="1200"
+              step="1"
+              placeholder="kcal / 100g"
+              class="sm:col-span-3 rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+            />
             <button
-              id="analyze-meal-btn"
-              type="button"
-              class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] font-bold text-sm sm:text-base text-slate-950 transition shadow-md shadow-emerald-500/20"
+              type="submit"
+              class="sm:col-span-2 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-sm font-bold text-slate-950 transition"
             >
-              Analizuj posiłek z AI (wersja podglądowa)
+              + Dodaj
             </button>
-          </div>
-        </section>
+          </form>
 
-        <!-- Wynik analizy z możliwością edycji składników -->
-        <section id="meal-result-card" class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-lg font-bold text-white">Szacunek posiłku i edycja składników</h3>
-              <p class="text-xs text-slate-400">Możesz poprawić gramaturę składników przed dodaniem do bilansu dnia.</p>
+          <div class="flex flex-wrap items-center justify-between gap-3 mt-5 pt-4 border-t border-slate-800/80">
+            <div class="text-sm text-slate-300">
+              Dzienny licznik: <strong id="logged-calories-display" class="text-emerald-400">0 kcal</strong>
             </div>
-            <span id="meal-total-kcal" class="text-xl font-extrabold text-emerald-400">0 kcal</span>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2.5 mb-4 text-center">
-            <div class="rounded-2xl bg-surface-900 border border-slate-800 p-3">
-              <div class="text-xs text-slate-400">Białko</div>
-              <div id="meal-total-protein" class="text-base font-bold text-white mt-0.5">0 g</div>
-            </div>
-            <div class="rounded-2xl bg-surface-900 border border-slate-800 p-3">
-              <div class="text-xs text-slate-400">Tłuszcze</div>
-              <div id="meal-total-fat" class="text-base font-bold text-white mt-0.5">0 g</div>
-            </div>
-            <div class="rounded-2xl bg-surface-900 border border-slate-800 p-3">
-              <div class="text-xs text-slate-400">Węglowodany</div>
-              <div id="meal-total-carbs" class="text-base font-bold text-white mt-0.5">0 g</div>
+            <div class="flex items-center gap-2">
+              <button id="reset-logged-calories-btn" type="button" class="px-3 py-2 rounded-xl bg-surface-900 hover:bg-surface-800 text-xs font-semibold text-slate-300 border border-slate-700 transition">
+                Wyzeruj dzień
+              </button>
+              <button id="log-meal-calories-btn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-sm font-bold text-slate-950 transition">
+                Zapisz posiłek do dnia
+              </button>
             </div>
           </div>
-
-          <div id="meal-ingredients-list" class="space-y-2.5 mb-5"></div>
-
-          <button
-            id="save-meal-to-day-btn"
-            type="button"
-            class="w-full py-3 px-4 rounded-2xl bg-surface-800 hover:bg-surface-700 border border-emerald-500/40 text-sm font-semibold text-emerald-300 transition"
-          >
-            Zapisz posiłek do dzisiejszego dnia
-          </button>
         </section>
       </div>
 
-      <!-- WIDOK 3: PLAN TRENINGOWY -->
+      <!-- WIDOK 3: PLAN TRENINGOWY I BAZA ĆWICZEŃ -->
       <div id="view-workout" class="hidden space-y-5">
         <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Trening</span>
-              <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Plan treningowy</h2>
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Plan treningowy</span>
+              <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Twój program i odhaczanie serii</h2>
             </div>
-            <select
-              id="workout-goal-select"
-              class="rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-xs sm:text-sm font-medium text-white focus:outline-none focus:border-emerald-500"
-            >
-              <option value="strength">Siła i sylwetka (Siłownia)</option>
-              <option value="home">Trening w domu (Hantle / Masa ciała)</option>
-              <option value="conditioning">Sprawność i kondycja</option>
-            </select>
+            <div id="workout-progress-label" class="text-sm font-bold text-emerald-300">0 / 0 serii</div>
           </div>
 
-          <!-- Wybór dnia tygodnia -->
-          <div id="workout-days-tabs" class="flex gap-2 overflow-x-auto pb-2 mb-4"></div>
+          <div class="grid grid-cols-3 gap-2 mt-4">
+            <button type="button" data-goal="strength" class="goal-btn py-2 px-3 rounded-2xl text-xs sm:text-sm font-bold border transition">Siła / Sylwetka</button>
+            <button type="button" data-goal="home" class="goal-btn py-2 px-3 rounded-2xl text-xs sm:text-sm font-bold border transition">Trening w domu</button>
+            <button type="button" data-goal="conditioning" class="goal-btn py-2 px-3 rounded-2xl text-xs sm:text-sm font-bold border transition">Kondycja / Core</button>
+          </div>
 
-          <!-- Lista ćwiczeń w aktywnym dniu planu -->
-          <div id="workout-exercises-list" class="space-y-3"></div>
+          <div id="workout-days-bar" class="flex flex-wrap gap-2 mt-4"></div>
+
+          <div id="workout-exercises-list" class="space-y-3 mt-5"></div>
         </section>
 
-        <!-- Katalog ćwiczeń (60+ ćwiczeń z wyszukiwaniem, filtrami i dodawaniem do planu) -->
         <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Biblioteka ruchu</span>
-              <h3 class="text-lg sm:text-xl font-bold text-white mt-0.5">Baza ćwiczeń do wyboru</h3>
-              <p id="exercise-library-count" class="text-xs text-slate-400 mt-0.5">Ładowanie ćwiczeń...</p>
-            </div>
-            <button
-              id="reset-workout-plan-btn"
-              type="button"
-              class="px-3 py-2 rounded-xl bg-surface-900 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/40 text-xs font-medium text-rose-300 transition"
-            >
-              Przywróć domyślny dzień
-            </button>
-          </div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Biblioteka</span>
+          <h3 class="text-lg font-bold text-white mt-0.5">Baza ćwiczeń — dodaj do aktywnego dnia</h3>
 
-          <!-- Wyszukiwarka i filtry partii oraz sprzętu -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
             <input
               id="exercise-search-input"
-              type="search"
-              placeholder="Szukaj ćwiczenia (np. przysiad, wiosłowanie)..."
-              class="sm:col-span-3 rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              type="text"
+              placeholder="Szukaj ćwiczenia..."
+              class="rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
             />
             <select
-              id="exercise-muscle-filter"
-              aria-label="Filtruj po partii mięśniowej"
-              class="rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+              id="exercise-muscle-select"
+              class="rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500"
             >
               <option value="all">Wszystkie partie</option>
-              <option value="Klatka piersiowa">Klatka piersiowa</option>
+              <option value="Nogi">Nogi</option>
+              <option value="Klatka">Klatka</option>
               <option value="Plecy">Plecy</option>
-              <option value="Nogi i pośladki">Nogi i pośladki</option>
-              <option value="Barki">Barki</option>
-              <option value="Ramiona">Ramiona</option>
-              <option value="Brzuch i core">Brzuch i core</option>
-              <option value="Całe ciało / cardio">Całe ciało / cardio</option>
+              <option value="Barki / Ramiona">Barki / Ramiona</option>
+              <option value="Core / Kondycja">Core / Kondycja</option>
             </select>
             <select
-              id="exercise-equipment-filter"
-              aria-label="Filtruj po sprzęcie"
-              class="sm:col-span-2 rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+              id="exercise-equipment-select"
+              class="rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500"
             >
               <option value="all">Cały sprzęt</option>
-              <option value="Sztanga">Sztanga</option>
-              <option value="Hantle">Hantle</option>
-              <option value="Masa ciała">Masa ciała</option>
-              <option value="Maszyny / wyciąg">Maszyny / wyciąg</option>
-              <option value="Kettlebell / gumy">Kettlebell / gumy</option>
+              <option value="Siłownia">Siłownia</option>
+              <option value="Masa własnego ciała">Masa własnego ciała</option>
+              <option value="Hantle / Kettlebell">Hantle / Kettlebell</option>
             </select>
           </div>
 
-          <!-- Lista przefiltrowanych ćwiczeń z bazy -->
-          <div id="exercise-library-list" class="space-y-2.5 max-h-[34rem] overflow-y-auto pr-1"></div>
+          <div id="exercise-library-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4"></div>
         </section>
       </div>
 
-      <!-- WIDOK 4: ANALIZA WIDEO Z TRENINGU (AI) -->
+      <!-- WIDOK 4: ANALIZA WIDEO Z TRENINGU -->
       <div id="view-video" class="hidden space-y-5">
-        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
-          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Moduł AI • Technika</span>
-          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Analiza filmiku z ćwiczenia</h2>
-          <p class="text-sm text-slate-400 mt-1">
-            Nagraj krótki klip (najlepiej 10–25 s, 1 seria z boku lub przodu), aby model AI mógł ocenić zakres ruchu i błędy techniczne.
-          </p>
-
-          <!-- Wskazówki kadrowania -->
-          <div class="mt-4 rounded-2xl bg-surface-900/90 border border-slate-800 p-4">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-2">Jak ustawić telefon przed nagraniem</h3>
-            <ul class="text-xs sm:text-sm text-slate-300 space-y-1.5 list-disc list-inside">
-              <li>Ustaw telefon stabilnie na wysokości bioder lub tułowia, tak aby widać było całą sylwetkę.</li>
-              <li>Przy przysiadach, martwym ciągu czy wyciskaniu nagrywaj najlepiej z profilu / skosu.</li>
-              <li>Zadbaj o dobre oświetlenie i unikaj zasłaniania sylwetki przez inne osoby.</li>
-            </ul>
+        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6 space-y-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Podgląd techniki</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Wskazówki techniczne do serii</h2>
           </div>
 
-          <!-- Wybór ćwiczenia i pliku wideo -->
-          <div class="mt-4 space-y-4">
+          <form id="video-analysis-form" class="space-y-3">
             <div>
-              <label for="video-exercise-select" class="block text-xs font-medium text-slate-300 mb-1.5">
-                Wybierz analizowane ćwiczenie
-              </label>
+              <label for="video-exercise-select" class="block text-xs text-slate-400 mb-1">Wybierz ćwiczenie</label>
               <select
                 id="video-exercise-select"
-                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
               >
-                <option value="Przysiad ze sztangą">Przysiad ze sztangą</option>
-                <option value="Martwy ciąg">Martwy ciąg</option>
+                <option value="Przysiad ze sztangą na plecach">Przysiad ze sztangą na plecach</option>
                 <option value="Wyciskanie sztangi leżąc">Wyciskanie sztangi leżąc</option>
-                <option value="Pompki / Wiosłowanie">Pompki / Wiosłowanie</option>
+                <option value="Martwy ciąg klasyczny">Martwy ciąg klasyczny</option>
+                <option value="Wiosłowanie sztangą w opadzie tułowia">Wiosłowanie sztangą w opadzie tułowia</option>
+                <option value="Pompki klasyczne">Pompki klasyczne</option>
               </select>
             </div>
-
-            <label
-              for="workout-video-input"
-              class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 bg-surface-900/70 p-6 cursor-pointer transition text-center"
-            >
-              <svg class="w-9 h-9 text-emerald-400 mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
-              </svg>
-              <span id="video-file-label" class="text-sm font-semibold text-white">Wybierz plik wideo lub nagraj krótką serię</span>
-              <span class="text-xs text-slate-400 mt-1">Zalecane krótkie ujęcia MP4 / MOV</span>
-              <input id="workout-video-input" type="file" accept="video/*" capture="environment" class="sr-only" />
-            </label>
-
-            <div id="video-preview-box" class="hidden rounded-2xl overflow-hidden border border-slate-800 bg-black">
-              <video id="video-preview-player" controls playsinline class="w-full max-h-72 mx-auto"></video>
-            </div>
-
-            <button
-              id="analyze-video-btn"
-              type="button"
-              class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] font-bold text-sm sm:text-base text-slate-950 transition shadow-md shadow-emerald-500/20"
-            >
-              Uruchom analizę techniki (podgląd raportu)
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-sm font-bold text-slate-950 transition">
+              Generuj wskazówkę techniczną
             </button>
-          </div>
-        </section>
+          </form>
 
-        <!-- Raport z analizy błędów -->
-        <section id="video-feedback-card" class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h3 id="video-report-title" class="text-lg font-bold text-white">Raport techniczny — Przysiad ze sztangą</h3>
-            <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
-              Szkic raportu AI
-            </span>
-          </div>
-
-          <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-1">Co poszło dobrze</div>
-            <p id="video-good-text" class="text-sm text-slate-200">
-              Stabilny tor ruchu sztangi nad środkiem stopy oraz utrzymana neutralna pozycja klatki piersiowej w górnej fazie.
-            </p>
-          </div>
-
-          <div class="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wider text-amber-300 mb-1">Wykryte błędy do poprawy</div>
-            <ul id="video-errors-list" class="text-sm text-slate-200 space-y-1.5 list-disc list-inside">
-              <li>Lekkie podwinięcie miednicy (butt wink) w najniższym punkcie zejścia.</li>
-              <li>Kolana w ostatnich powtórzeniach minimalnie schodzą do wewnątrz przy wyjściu z dołu.</li>
-            </ul>
-          </div>
-
-          <div class="rounded-2xl bg-surface-900 border border-slate-800 p-4">
+          <div class="rounded-2xl bg-sky-500/10 border border-sky-500/25 p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-300 mb-1">Wskazówka na kolejną serię</div>
             <p id="video-tip-text" class="text-sm text-slate-300">
               Zatrzymaj ruch tuż przed utratą napięcia w odcinku lędźwiowym i aktywnie rozpychaj kolana na zewnątrz wzdłuż linii palców stóp.
@@ -589,213 +328,196 @@
         </section>
       </div>
 
+      <!-- WIDOK 5: TRENERZY I CZAT -->
+      <div id="view-trainers" class="hidden space-y-5">
+        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Zespół ekspercki</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Wybierz trenera i porozmawiaj</h2>
+          <p class="text-sm text-slate-400 mt-1">
+            Kliknij wybraną kartę trenera, aby zobaczyć jego pełny profil i rozpocząć rozmowę.
+          </p>
+
+          <div id="trainers-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5"></div>
+        </section>
+
+        <section id="trainer-chat-panel" class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6 space-y-5">
+          <div id="selected-trainer-profile" class="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-4 border-b border-slate-800/90"></div>
+
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 id="trainer-chat-heading" class="text-base font-bold text-white">Rozmowa z trenerem</h3>
+              <button
+                id="clear-trainer-chat-btn"
+                type="button"
+                class="text-xs text-slate-400 hover:text-rose-300 px-2.5 py-1 rounded-lg hover:bg-rose-500/10 transition"
+              >
+                Wyczyść czat
+              </button>
+            </div>
+
+            <div
+              id="trainer-chat-messages"
+              class="space-y-2.5 max-h-80 overflow-y-auto rounded-2xl bg-surface-950/80 border border-slate-800/90 p-3.5 mb-3"
+            ></div>
+
+            <form id="trainer-chat-form" class="flex items-center gap-2">
+              <input
+                id="trainer-chat-input"
+                type="text"
+                placeholder="Napisz wiadomość do trenera..."
+                class="flex-1 rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              />
+              <button
+                type="submit"
+                class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-sm font-bold text-slate-950 transition shrink-0"
+              >
+                Wyślij
+              </button>
+            </form>
+          </div>
+        </section>
+      </div>
+
     </main>
-
-    <!-- Dolna nawigacja (przyjazna kciukowi na iOS / Android + obsługa safe-area-inset-bottom) -->
-    <nav
-      aria-label="Nawigacja główna"
-      class="fixed bottom-0 inset-x-0 z-30 bg-surface-950/90 backdrop-blur-md border-t border-slate-800/90 safe-bottom-bar"
-    >
-      <div class="max-w-3xl mx-auto px-2 pt-1.5 grid grid-cols-4 gap-1">
-        <button
-          type="button"
-          data-tab="water"
-          class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-emerald-400 bg-emerald-500/10 transition"
-        >
-          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3.25c4.5 5.3 7.5 8.85 7.5 12.25a7.5 7.5 0 11-15 0c0-3.4 3-6.95 7.5-12.25z" />
-          </svg>
-          <span class="text-[11px] font-semibold">Woda</span>
-        </button>
-
-        <button
-          type="button"
-          data-tab="calories"
-          class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition"
-        >
-          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
-          </svg>
-          <span class="text-[11px] font-semibold">Kalorie AI</span>
-        </button>
-
-        <button
-          type="button"
-          data-tab="workout"
-          class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition"
-        >
-          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
-          </svg>
-          <span class="text-[11px] font-semibold">Plan</span>
-        </button>
-
-        <button
-          type="button"
-          data-tab="video"
-          class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition"
-        >
-          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
-          </svg>
-          <span class="text-[11px] font-semibold">Wideo AI</span>
-        </button>
-      </div>
-    </nav>
-
-    <!-- Modal informacyjny o konfiguracji PWA / manifest.webmanifest -->
-    <div id="pwa-info-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="w-full max-w-lg rounded-3xl bg-surface-850 border border-slate-700 p-5 sm:p-6 space-y-4 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <h3 class="text-lg font-bold text-white">Konfiguracja PWA i ekran główny</h3>
-          <button id="close-pwa-modal-btn" type="button" class="text-slate-400 hover:text-white px-2 py-1 rounded-lg text-sm">
-            Zamknij
-          </button>
-        </div>
-        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-          Na docelowej domenie (po HTTPS) umieść plik <code class="text-emerald-300">/manifest.webmanifest</code> oraz ikony w katalogu <code class="text-emerald-300">/icons/</code>. Poniżej podgląd struktury manifestu używanego przez aplikację:
-        </p>
-        <pre id="manifest-preview-code" class="rounded-2xl bg-surface-950 border border-slate-800 p-3.5 text-xs text-emerald-300 overflow-x-auto max-h-60"></pre>
-      </div>
-    </div>
   </div>
 
+  <!-- Dolna nawigacja -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-surface-950/95 backdrop-blur border-t border-slate-800/90 safe-bottom">
+    <div class="max-w-3xl mx-auto px-2 pt-1.5 grid grid-cols-5 gap-1">
+      <button type="button" data-tab="water" class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition">
+        <span class="text-sm font-bold">💧</span>
+        <span class="text-[11px] font-semibold mt-0.5">Woda</span>
+      </button>
+
+      <button type="button" data-tab="calories" class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition">
+        <span class="text-sm font-bold">🥗</span>
+        <span class="text-[11px] font-semibold mt-0.5">Kalorie</span>
+      </button>
+
+      <button type="button" data-tab="workout" class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition">
+        <span class="text-sm font-bold">🏋️</span>
+        <span class="text-[11px] font-semibold mt-0.5">Plan</span>
+      </button>
+
+      <button type="button" data-tab="video" class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition">
+        <span class="text-sm font-bold">🎥</span>
+        <span class="text-[11px] font-semibold mt-0.5">Wideo</span>
+      </button>
+
+      <button type="button" data-tab="trainers" class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition">
+        <span class="text-sm font-bold">🧑‍🏫</span>
+        <span class="text-[11px] font-semibold mt-0.5">Trenerzy</span>
+      </button>
+    </div>
+  </nav>
+
   <script>
-    const STORAGE_KEY = 'infinityapp_state_v1';
+    const STORAGE_KEY = 'infinityapp_state_v2';
     const TOAST_DURATION_MS = 5000;
-    let toastTimeoutId = null;
 
-    // Rozbudowana baza 66 ćwiczeń podzielonych na partie mięśniowe i sprzęt
     const EXERCISE_LIBRARY = [
-      // Klatka piersiowa (10)
-      { id: 'chest-1', name: 'Wyciskanie sztangi na ławce płaskiej', muscle: 'Klatka piersiowa', equipment: 'Sztanga', sets: '4 serie', reps: '6–8 powt.', rest: '120 s' },
-      { id: 'chest-2', name: 'Wyciskanie hantli na ławce skośnej dodatniej', muscle: 'Klatka piersiowa', equipment: 'Hantle', sets: '4 serie', reps: '8–10 powt.', rest: '90 s' },
-      { id: 'chest-3', name: 'Wyciskanie sztangi na ławce skośnej dodatniej', muscle: 'Klatka piersiowa', equipment: 'Sztanga', sets: '3 serie', reps: '8–10 powt.', rest: '105 s' },
-      { id: 'chest-4', name: 'Rozpiętki z hantlami na ławce płaskiej', muscle: 'Klatka piersiowa', equipment: 'Hantle', sets: '3 serie', reps: '12–15 powt.', rest: '75 s' },
-      { id: 'chest-5', name: 'Pompki klasyczne na podłodze', muscle: 'Klatka piersiowa', equipment: 'Masa ciała', sets: '4 serie', reps: '10–20 powt.', rest: '75 s' },
-      { id: 'chest-6', name: 'Pompki na poręczach (dipy na klatkę)', muscle: 'Klatka piersiowa', equipment: 'Masa ciała', sets: '3 serie', reps: '8–12 powt.', rest: '90 s' },
-      { id: 'chest-7', name: 'Wyciskanie na maszynie siedząc (chest press)', muscle: 'Klatka piersiowa', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '10–12 powt.', rest: '75 s' },
-      { id: 'chest-8', name: 'Krzyżowanie linek wyciągu w bramie', muscle: 'Klatka piersiowa', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'chest-9', name: 'Pompki diamentowe', muscle: 'Klatka piersiowa', equipment: 'Masa ciała', sets: '3 serie', reps: '8–14 powt.', rest: '60 s' },
-      { id: 'chest-10', name: 'Wyciskanie hantli na podłodze (floor press)', muscle: 'Klatka piersiowa', equipment: 'Hantle', sets: '3 serie', reps: '8–12 powt.', rest: '75 s' },
-
-      // Plecy (10)
-      { id: 'back-1', name: 'Podciąganie na drążku nachwytem', muscle: 'Plecy', equipment: 'Masa ciała', sets: '4 serie', reps: '5–10 powt.', rest: '120 s' },
-      { id: 'back-2', name: 'Ściąganie drążka wyciągu górnego do klatki', muscle: 'Plecy', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '10–12 powt.', rest: '75 s' },
-      { id: 'back-3', name: 'Wiosłowanie sztangą w opadzie tułowia', muscle: 'Plecy', equipment: 'Sztanga', sets: '4 serie', reps: '8–10 powt.', rest: '90 s' },
-      { id: 'back-4', name: 'Wiosłowanie hantlem w oparciu o ławkę', muscle: 'Plecy', equipment: 'Hantle', sets: '3 serie', reps: '10–12 powt.', rest: '75 s' },
-      { id: 'back-5', name: 'Wiosłowanie na wyciągu poziomym (seated row)', muscle: 'Plecy', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '10–12 powt.', rest: '75 s' },
-      { id: 'back-6', name: 'Martwy ciąg klasyczny', muscle: 'Plecy', equipment: 'Sztanga', sets: '3 serie', reps: '5 powt.', rest: '150 s' },
-      { id: 'back-7', name: 'Przyciąganie drążka prostego na prostych ramionach', muscle: 'Plecy', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'back-8', name: 'Wiosłowanie kettlebell w oparciu', muscle: 'Plecy', equipment: 'Kettlebell / gumy', sets: '3 serie', reps: '10–12 powt.', rest: '75 s' },
-      { id: 'back-9', name: 'Wiosłowanie gumą oporową w opadzie', muscle: 'Plecy', equipment: 'Kettlebell / gumy', sets: '3 serie', reps: '15–20 powt.', rest: '60 s' },
-      { id: 'back-10', name: 'Wznosy tułowia na ławce rzymskiej (hyperextension)', muscle: 'Plecy', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-
-      // Nogi i pośladki (11)
-      { id: 'legs-1', name: 'Przysiad ze sztangą na plecach', muscle: 'Nogi i pośladki', equipment: 'Sztanga', sets: '4 serie', reps: '6–8 powt.', rest: '150 s' },
-      { id: 'legs-2', name: 'Przysiad przedni ze sztangą (front squat)', muscle: 'Nogi i pośladki', equipment: 'Sztanga', sets: '3 serie', reps: '6–8 powt.', rest: '120 s' },
-      { id: 'legs-3', name: 'Rumuński martwy ciąg ze sztangą lub hantlami', muscle: 'Nogi i pośladki', equipment: 'Sztanga', sets: '3 serie', reps: '8–10 powt.', rest: '120 s' },
-      { id: 'legs-4', name: 'Wypychanie nóg na suwnicy (leg press)', muscle: 'Nogi i pośladki', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '10–12 powt.', rest: '90 s' },
-      { id: 'legs-5', name: 'Przysiad bułgarski z hantlami', muscle: 'Nogi i pośladki', equipment: 'Hantle', sets: '3 serie', reps: '8–10 / noga', rest: '90 s' },
-      { id: 'legs-6', name: 'Przysiad goblet z hantlem lub kettlebell', muscle: 'Nogi i pośladki', equipment: 'Hantle', sets: '3 serie', reps: '10–12 powt.', rest: '75 s' },
-      { id: 'legs-7', name: 'Zakroki naprzemienne z hantlami', muscle: 'Nogi i pośladki', equipment: 'Hantle', sets: '3 serie', reps: '10 / noga', rest: '75 s' },
-      { id: 'legs-8', name: 'Uginanie nóg leżąc na maszynie', muscle: 'Nogi i pośladki', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '10–15 powt.', rest: '75 s' },
-      { id: 'legs-9', name: 'Wyprosty nóg siedząc na maszynie', muscle: 'Nogi i pośladki', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'legs-10', name: 'Wznosy bioder (hip thrust) ze sztangą', muscle: 'Nogi i pośladki', equipment: 'Sztanga', sets: '4 serie', reps: '8–12 powt.', rest: '90 s' },
-      { id: 'legs-11', name: 'Wspięcia na palce stojąc', muscle: 'Nogi i pośladki', equipment: 'Masa ciała', sets: '4 serie', reps: '12–20 powt.', rest: '60 s' },
-
-      // Barki (9)
-      { id: 'shoulders-1', name: 'Wyciskanie żołnierskie (OHP) sztangą stojąc', muscle: 'Barki', equipment: 'Sztanga', sets: '4 serie', reps: '6–8 powt.', rest: '120 s' },
-      { id: 'shoulders-2', name: 'Wyciskanie hantli nad głowę siedząc', muscle: 'Barki', equipment: 'Hantle', sets: '3 serie', reps: '8–12 powt.', rest: '90 s' },
-      { id: 'shoulders-3', name: 'Wznosy hantli bokiem na barki', muscle: 'Barki', equipment: 'Hantle', sets: '4 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'shoulders-4', name: 'Wznosy hantli w opadzie tułowia (tył barku)', muscle: 'Barki', equipment: 'Hantle', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'shoulders-5', name: 'Face pulls na wyciągu górnym', muscle: 'Barki', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '15–20 powt.', rest: '60 s' },
-      { id: 'shoulders-6', name: 'Wznosy bokiem na wyciągu dolnym', muscle: 'Barki', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'shoulders-7', name: 'Wyciskanie kettlebell jednorącz (clean & press)', muscle: 'Barki', equipment: 'Kettlebell / gumy', sets: '3 serie', reps: '8–10 / strona', rest: '75 s' },
-      { id: 'shoulders-8', name: 'Pompki pike (na barki)', muscle: 'Barki', equipment: 'Masa ciała', sets: '3 serie', reps: '8–12 powt.', rest: '75 s' },
-      { id: 'shoulders-9', name: 'Rozciąganie gumy oporowej przed klatką (pull-apart)', muscle: 'Barki', equipment: 'Kettlebell / gumy', sets: '3 serie', reps: '15–20 powt.', rest: '45 s' },
-
-      // Ramiona (9)
-      { id: 'arms-1', name: 'Uginanie ramion ze sztangą prostą lub łamaną', muscle: 'Ramiona', equipment: 'Sztanga', sets: '3 serie', reps: '8–12 powt.', rest: '75 s' },
-      { id: 'arms-2', name: 'Uginanie ramion z hantlami z supinacją', muscle: 'Ramiona', equipment: 'Hantle', sets: '3 serie', reps: '10–12 powt.', rest: '60 s' },
-      { id: 'arms-3', name: 'Uginanie ramion chwytem młotkowym', muscle: 'Ramiona', equipment: 'Hantle', sets: '3 serie', reps: '10–12 powt.', rest: '60 s' },
-      { id: 'arms-4', name: 'Uginanie ramion na wyciągu dolnym', muscle: 'Ramiona', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'arms-5', name: 'Wyprosty ramion na wyciągu górnym ze sznurem', muscle: 'Ramiona', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'arms-6', name: 'Wyciskanie francuskie hantlem oburącz nad głową', muscle: 'Ramiona', equipment: 'Hantle', sets: '3 serie', reps: '10–12 powt.', rest: '75 s' },
-      { id: 'arms-7', name: 'Wyciskanie sztangi wąskim chwytem (na triceps)', muscle: 'Ramiona', equipment: 'Sztanga', sets: '3 serie', reps: '8–10 powt.', rest: '90 s' },
-      { id: 'arms-8', name: 'Pompki w podporze tyłem na ławce (dipy na triceps)', muscle: 'Ramiona', equipment: 'Masa ciała', sets: '3 serie', reps: '10–15 powt.', rest: '60 s' },
-      { id: 'arms-9', name: 'Uginanie przedramion z gumą oporową', muscle: 'Ramiona', equipment: 'Kettlebell / gumy', sets: '3 serie', reps: '15 powt.', rest: '45 s' },
-
-      // Brzuch i core (9)
-      { id: 'core-1', name: 'Deska (plank) przodem na przedramionach', muscle: 'Brzuch i core', equipment: 'Masa ciała', sets: '3 serie', reps: '30–60 s', rest: '45 s' },
-      { id: 'core-2', name: 'Deska boczna (side plank)', muscle: 'Brzuch i core', equipment: 'Masa ciała', sets: '3 serie', reps: '25–40 s / strona', rest: '45 s' },
-      { id: 'core-3', name: 'Allahy (przyciąganie linki wyciągu w klęku)', muscle: 'Brzuch i core', equipment: 'Maszyny / wyciąg', sets: '3 serie', reps: '12–15 powt.', rest: '60 s' },
-      { id: 'core-4', name: 'Unoszenie nóg w zwisie na drążku lub podporze', muscle: 'Brzuch i core', equipment: 'Masa ciała', sets: '3 serie', reps: '8–15 powt.', rest: '60 s' },
-      { id: 'core-5', name: 'Martwy robak (dead bug)', muscle: 'Brzuch i core', equipment: 'Masa ciała', sets: '3 serie', reps: '8–10 / strona', rest: '45 s' },
-      { id: 'core-6', name: 'Pallof press z wyciągu lub gumy oporowej', muscle: 'Brzuch i core', equipment: 'Kettlebell / gumy', sets: '3 serie', reps: '10–12 / strona', rest: '45 s' },
-      { id: 'core-7', name: 'Russian twist z hantlem lub kettlebell', muscle: 'Brzuch i core', equipment: 'Hantle', sets: '3 serie', reps: '16–20 powt.', rest: '45 s' },
-      { id: 'core-8', name: 'Brzuszki z rolką (ab wheel rollout)', muscle: 'Brzuch i core', equipment: 'Kettlebell / gumy', sets: '3 serie', reps: '8–12 powt.', rest: '60 s' },
-      { id: 'core-9', name: 'Hollow body hold', muscle: 'Brzuch i core', equipment: 'Masa ciała', sets: '3 serie', reps: '20–40 s', rest: '45 s' },
-
-      // Całe ciało / cardio (8)
-      { id: 'full-1', name: 'Thruster z hantlami lub kettlebell', muscle: 'Całe ciało / cardio', equipment: 'Hantle', sets: '4 serie', reps: '10 powt.', rest: '60 s' },
-      { id: 'full-2', name: 'Kettlebell swing', muscle: 'Całe ciało / cardio', equipment: 'Kettlebell / gumy', sets: '4 serie', reps: '15–20 powt.', rest: '60 s' },
-      { id: 'full-3', name: 'Burpees (padnij-powstań)', muscle: 'Całe ciało / cardio', equipment: 'Masa ciała', sets: '4 serie', reps: '10–15 powt.', rest: '60 s' },
-      { id: 'full-4', name: 'Mountain climbers w podporze przodem', muscle: 'Całe ciało / cardio', equipment: 'Masa ciała', sets: '3 serie', reps: '30–45 s', rest: '45 s' },
-      { id: 'full-5', name: 'Spacer farmera z hantlami lub kettlebell', muscle: 'Całe ciało / cardio', equipment: 'Hantle', sets: '3 serie', reps: '30–40 m', rest: '60 s' },
-      { id: 'full-6', name: 'Skakanka (interwały lub stałe tempo)', muscle: 'Całe ciało / cardio', equipment: 'Masa ciała', sets: '4 rundy', reps: '60–90 s', rest: '45 s' },
-      { id: 'full-7', name: 'Marsz / trucht na bieżni lub zewnątrz', muscle: 'Całe ciało / cardio', equipment: 'Masa ciała', sets: '1 seria', reps: '15–30 min', rest: '—' },
-      { id: 'full-8', name: 'Wioślarz (ergometr wioślarski)', muscle: 'Całe ciało / cardio', equipment: 'Maszyny / wyciąg', sets: '4 rundy', reps: '250–500 m', rest: '60 s' },
+      { id: 'squat', name: 'Przysiad ze sztangą na plecach', muscle: 'Nogi', equipment: 'Siłownia', sets: 4, reps: '6–8', cue: 'Stabilny tułów, kolana w linii stóp, pełna kontrola zejścia.' },
+      { id: 'bench', name: 'Wyciskanie sztangi leżąc', muscle: 'Klatka', equipment: 'Siłownia', sets: 4, reps: '6–10', cue: 'Łopatki ściągnięte, stopy mocno na podłodze, płynny wycisk.' },
+      { id: 'row', name: 'Wiosłowanie sztangą w opadzie tułowia', muscle: 'Plecy', equipment: 'Siłownia', sets: 3, reps: '8–12', cue: 'Neutralny kręgosłup i prowadzenie łokci w stronę bioder.' },
+      { id: 'pushup', name: 'Pompki klasyczne', muscle: 'Klatka', equipment: 'Masa własnego ciała', sets: 4, reps: '10–15', cue: 'Ciało w jednej linii od głowy do pięt, bez opadania bioder.' },
+      { id: 'lunge', name: 'Wykroki w miejscu z hantlami', muscle: 'Nogi', equipment: 'Hantle / Kettlebell', sets: 3, reps: '10 / strona', cue: 'Równomierny rozkład ciężaru i stabilne kolano przedniej nogi.' },
+      { id: 'plank', name: 'Deska (plank) na przedramionach', muscle: 'Core / Kondycja', equipment: 'Masa własnego ciała', sets: 3, reps: '40–60 s', cue: 'Lekkie podwinięcie miednicy i ciągłe napięcie brzucha oraz pośladków.' },
     ];
 
-    /**
-     * Tworzy świeży obiekt wpisu treningowego na podstawie pozycji z biblioteki ćwiczeń.
-     */
-    function createPlanExerciseEntry(ex) {
-      return {
-        entryId: `${ex.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        libraryId: ex.id,
-        name: ex.name,
-        muscle: ex.muscle,
-        equipment: ex.equipment,
-        sets: ex.sets,
-        reps: ex.reps,
-        rest: ex.rest,
-        done: false,
-      };
-    }
+    const TRAINERS = [
+      {
+        id: 'marek-nowak',
+        fullName: 'Marek Nowak',
+        role: 'Trener siły i trójboju siłowego',
+        birthDate: '14.05.1991',
+        experience: '9 lat doświadczenia',
+        shortBio: 'Specjalizuje się w progresji siły w przysiadzie, wyciskaniu i martwym ciągu oraz bezpiecznym budowaniu masy mięśniowej.',
+        photoUrl: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='32' fill='%23102033'/%3E%3Ccircle cx='80' cy='58' r='28' fill='%2334d399' fill-opacity='0.85'/%3E%3Cpath d='M32 142c6-26 26-40 48-40s42 14 48 40' fill='%2310b981' fill-opacity='0.65'/%3E%3C/svg%3E",
+        greeting: 'Cześć! Jestem Marek. Jak wygląda Twój aktualny plan lub z jakim ćwiczeniem chcesz dziś popracować?',
+        replyHint: 'Dobierzmy sensowny zakres powtórzeń, przerw i progresję obciążenia pod Twój cel.',
+      },
+      {
+        id: 'anna-kowalska',
+        fullName: 'Anna Kowalska',
+        role: 'Trenerka sylwetkowa i dietetyka sportowa',
+        birthDate: '28.09.1994',
+        experience: '7 lat doświadczenia',
+        shortBio: 'Pomaga łączyć trening oporowy z wygodnym bilansem kalorycznym, nawodnieniem i regeneracją bez skrajnych restrykcji.',
+        photoUrl: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='32' fill='%23112826'/%3E%3Ccircle cx='80' cy='58' r='28' fill='%232dd4bf' fill-opacity='0.85'/%3E%3Cpath d='M32 142c6-26 26-40 48-40s42 14 48 40' fill='%2314b8a6' fill-opacity='0.65'/%3E%3C/svg%3E",
+        greeting: 'Dzień dobry! Tu Anna. Chcesz przegadać bilans kalorii, białko, wodę czy ułożenie dni treningowych?',
+        replyHint: 'Najważniejsza jest powtarzalność — sprawdźmy Twój dzienny bilans i dopasujmy prosty krok na dziś.',
+      },
+      {
+        id: 'tomasz-zielinski',
+        fullName: 'Tomasz Zieliński',
+        role: 'Trener przygotowania motorycznego i mobilności',
+        birthDate: '03.02.1989',
+        experience: '11 lat doświadczenia',
+        shortBio: 'Skupia się na technice ruchu, stabilizacji core, kondycji oraz przygotowaniu ciała do treningów w domu i na siłowni.',
+        photoUrl: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='32' fill='%23172038'/%3E%3Ccircle cx='80' cy='58' r='28' fill='%2360a5fa' fill-opacity='0.85'/%3E%3Cpath d='M32 142c6-26 26-40 48-40s42 14 48 40' fill='%233b82f6' fill-opacity='0.65'/%3E%3C/svg%3E",
+        greeting: 'Cześć! Tomasz z tej strony. Poprawiamy technikę, mobilność czy kondycję?',
+        replyHint: 'Zadbajmy o pełny, kontrolowany zakres ruchu i stabilny tułów przed dokładaniem ciężaru.',
+      },
+    ];
 
-    /**
-     * Buduje domyślne plany treningowe dla różnych celów i środowisk.
-     */
     function buildDefaultPlans() {
-      const pick = (ids) =>
-        ids
-          .map((id) => EXERCISE_LIBRARY.find((ex) => ex.id === id))
-          .filter(Boolean)
-          .map((ex) => createPlanExerciseEntry(ex));
-
       return {
         strength: {
           days: [
-            { label: 'Pon • Góra A', exercises: pick(['chest-1', 'back-3', 'shoulders-1', 'back-2']) },
-            { label: 'Wt • Dół A', exercises: pick(['legs-1', 'legs-3', 'legs-4', 'legs-11']) },
-            { label: 'Czw • Góra B', exercises: pick(['chest-2', 'back-4', 'shoulders-3', 'shoulders-5']) },
-            { label: 'Pt • Dół B', exercises: pick(['back-6', 'legs-5', 'legs-8', 'core-1']) },
+            {
+              title: 'Dzień A — Góra i dół',
+              exercises: [
+                { id: 'a1', name: 'Przysiad ze sztangą na plecach', muscle: 'Nogi', sets: 4, reps: '6–8', doneSets: [false, false, false, false] },
+                { id: 'a2', name: 'Wyciskanie sztangi leżąc', muscle: 'Klatka', sets: 4, reps: '6–10', doneSets: [false, false, false, false] },
+              ],
+            },
+            {
+              title: 'Dzień B — Plecy i stabilizacja',
+              exercises: [
+                { id: 'b1', name: 'Wiosłowanie sztangą w opadzie tułowia', muscle: 'Plecy', sets: 3, reps: '8–12', doneSets: [false, false, false] },
+                { id: 'b2', name: 'Deska (plank) na przedramionach', muscle: 'Core / Kondycja', sets: 3, reps: '45 s', doneSets: [false, false, false] },
+              ],
+            },
           ],
         },
         home: {
           days: [
-            { label: 'Dzień 1 • Full Body', exercises: pick(['legs-6', 'chest-5', 'back-4', 'core-1']) },
-            { label: 'Dzień 2 • Nogi i Core', exercises: pick(['legs-7', 'legs-5', 'core-2', 'core-5']) },
+            {
+              title: 'Dom — Obwód 1',
+              exercises: [
+                { id: 'h1', name: 'Pompki klasyczne', muscle: 'Klatka', sets: 4, reps: '10–15', doneSets: [false, false, false, false] },
+                { id: 'h2', name: 'Deska (plank) na przedramionach', muscle: 'Core / Kondycja', sets: 3, reps: '45 s', doneSets: [false, false, false] },
+              ],
+            },
           ],
         },
         conditioning: {
           days: [
-            { label: 'Sesja A • Interwały i Siła', exercises: pick(['full-1', 'full-2', 'full-3', 'full-6']) },
+            {
+              title: 'Kondycja i core',
+              exercises: [
+                { id: 'c1', name: 'Wykroki w miejscu z hantlami', muscle: 'Nogi', sets: 3, reps: '12 / strona', doneSets: [false, false, false] },
+                { id: 'c2', name: 'Deska (plank) na przedramionach', muscle: 'Core / Kondycja', sets: 3, reps: '60 s', doneSets: [false, false, false] },
+              ],
+            },
           ],
         },
       };
+    }
+
+    function buildDefaultTrainerChats() {
+      const chats = {};
+      TRAINERS.forEach((trainer) => {
+        chats[trainer.id] = [
+          {
+            id: `${trainer.id}-welcome`,
+            sender: 'trainer',
+            text: trainer.greeting,
+            time: 'Teraz',
+          },
+        ];
+      });
+      return chats;
     }
 
     const state = {
@@ -807,7 +529,6 @@
       mealIngredients: [
         { id: 1, name: 'Pierś z kurczaka (grillowana)', grams: 180, kcalPer100g: 165, proteinPer100g: 31, fatPer100g: 3.6, carbsPer100g: 0 },
         { id: 2, name: 'Ryż jaśminowy (ugotowany)', grams: 150, kcalPer100g: 130, proteinPer100g: 2.7, fatPer100g: 0.3, carbsPer100g: 28 },
-        { id: 3, name: 'Brokuły i warzywa', grams: 120, kcalPer100g: 34, proteinPer100g: 2.8, fatPer100g: 0.4, carbsPer100g: 6.6 },
       ],
       workoutGoal: 'strength',
       workoutDayIndex: 0,
@@ -815,52 +536,36 @@
       exerciseSearch: '',
       exerciseMuscleFilter: 'all',
       exerciseEquipmentFilter: 'all',
+      selectedTrainerId: TRAINERS[0].id,
+      trainerChats: buildDefaultTrainerChats(),
       iosBannerDismissed: false,
     };
 
-    // Przykładowe warianty raportu wideo dla wybranych ćwiczeń
-    const VIDEO_SAMPLE_REPORTS = {
-      'Przysiad ze sztangą': {
-        good: 'Stabilny tor ruchu sztangi nad środkiem stopy oraz utrzymana neutralna pozycja klatki piersiowej w górnej fazie.',
-        errors: [
-          'Lekkie podwinięcie miednicy (butt wink) w najniższym punkcie zejścia.',
-          'Kolana w ostatnich powtórzeniach minimalnie schodzą do wewnątrz przy wyjściu z dołu.',
-        ],
-        tip: 'Zatrzymaj ruch tuż przed utratą napięcia w odcinku lędźwiowym i aktywnie rozpychaj kolana na zewnątrz wzdłuż linii palców stóp.',
-      },
-      'Martwy ciąg': {
-        good: 'Sztanga prowadzona blisko piszczeli i ud, barki ustawione lekko przed linią sztangi w pozycji startowej.',
-        errors: [
-          'Zaokrąglenie górnego odcinka pleców w momencie odrywania ciężaru od podłoża.',
-          'Za wczesne prostowanie kolan przed ruszeniem bioder do przodu.',
-        ],
-        tip: 'Przed startem „złam” sztangę w dłoniach, aby napiąć najszerszy grzbietu i wepchnij stopy w podłogę bez zadzierania głowy.',
-      },
-      'Wyciskanie sztangi leżąc': {
-        good: 'Stabilne oparcie stóp na podłożu oraz równy tor opuszczania sztangi w stronę dolnej części mostka.',
-        errors: [
-          'Łokcie odwiedzione zbyt szeroko (blisko 90°), co obciąża przednią część barku.',
-          'Odbicie sztangi od klatki piersiowej w dolnym punkcie.',
-        ],
-        tip: 'Utrzymuj kąt między tułowiem a ramieniem w okolicach 45–60° i pauzuj ułamek sekundy na klatce bez utraty napięcia.',
-      },
-      'Pompki / Wiosłowanie': {
-        good: 'Równe tempo ruchu kontrolowanego w fazie ekscentrycznej.',
-        errors: [
-          'Opadanie bioder w trakcie serii (brak sztywnego tułowia / core).',
-          'Niepełny wyprost ramion w fazie końcowej.',
-        ],
-        tip: 'Napnij pośladki i mięśnie brzucha tak, aby barki, biodra i kostki tworzyły jedną linię przez cały czas trwania serii.',
-      },
-    };
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
 
-    /**
-     * Zapisuje bieżący stan aplikacji w localStorage (z obsługą wyjątków).
-     */
+      const styles = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+        warn: 'bg-amber-950/95 border-amber-500/50 text-amber-100',
+        info: 'bg-slate-900/95 border-slate-700 text-slate-100',
+      };
+
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-2xl border px-4 py-3 text-xs sm:text-sm font-medium shadow-xl transition-opacity duration-300 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, TOAST_DURATION_MS);
+    }
+
     function saveState() {
       try {
         if (typeof localStorage === 'undefined') return;
-        const payload = {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
           activeTab: state.activeTab,
           waterMl: state.waterMl,
           waterGoalMl: state.waterGoalMl,
@@ -870,17 +575,15 @@
           workoutGoal: state.workoutGoal,
           workoutDayIndex: state.workoutDayIndex,
           customPlans: state.customPlans,
+          selectedTrainerId: state.selectedTrainerId,
+          trainerChats: state.trainerChats,
           iosBannerDismissed: state.iosBannerDismissed,
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        }));
       } catch (err) {
-        console.warn('Nie udało się zapisać stanu w localStorage:', err);
+        console.warn('Błąd zapisu localStorage:', err);
       }
     }
 
-    /**
-     * Wczytuje zapisany stan z localStorage przy starcie aplikacji.
-     */
     function loadState() {
       try {
         if (typeof localStorage === 'undefined') return;
@@ -897,17 +600,28 @@
         if (Array.isArray(parsed.mealIngredients) && parsed.mealIngredients.length > 0) {
           state.mealIngredients = parsed.mealIngredients;
         }
-        if (typeof parsed.workoutGoal === 'string' && parsed.customPlans?.[parsed.workoutGoal]) {
-          state.workoutGoal = parsed.workoutGoal;
-        }
+        if (typeof parsed.workoutGoal === 'string') state.workoutGoal = parsed.workoutGoal;
         if (typeof parsed.workoutDayIndex === 'number') state.workoutDayIndex = Math.max(0, parsed.workoutDayIndex);
         if (parsed.customPlans && typeof parsed.customPlans === 'object') {
           const defaults = buildDefaultPlans();
-          ['strength', 'home', 'conditioning'].forEach((goalKey) => {
-            if (Array.isArray(parsed.customPlans[goalKey]?.days) && parsed.customPlans[goalKey].days.length > 0) {
-              state.customPlans[goalKey] = parsed.customPlans[goalKey];
+          ['strength', 'home', 'conditioning'].forEach((k) => {
+            if (Array.isArray(parsed.customPlans[k]?.days) && parsed.customPlans[k].days.length > 0) {
+              state.customPlans[k] = parsed.customPlans[k];
             } else {
-              state.customPlans[goalKey] = defaults[goalKey];
+              state.customPlans[k] = defaults[k];
+            }
+          });
+        }
+        if (typeof parsed.selectedTrainerId === 'string' && TRAINERS.some((t) => t.id === parsed.selectedTrainerId)) {
+          state.selectedTrainerId = parsed.selectedTrainerId;
+        }
+        if (parsed.trainerChats && typeof parsed.trainerChats === 'object') {
+          const defaults = buildDefaultTrainerChats();
+          TRAINERS.forEach((t) => {
+            if (Array.isArray(parsed.trainerChats[t.id]) && parsed.trainerChats[t.id].length > 0) {
+              state.trainerChats[t.id] = parsed.trainerChats[t.id];
+            } else {
+              state.trainerChats[t.id] = defaults[t.id];
             }
           });
         }
@@ -915,549 +629,502 @@
           state.iosBannerDismissed = parsed.iosBannerDismissed;
         }
       } catch (err) {
-        console.warn('Nie udało się odczytać stanu z localStorage:', err);
+        console.warn('Błąd odczytu localStorage:', err);
       }
     }
 
-    /**
-     * Ukrywa aktywny komunikat toast i czyści powiązany timer.
-     */
-    function hideToast() {
-      if (toastTimeoutId !== null) {
-        clearTimeout(toastTimeoutId);
-        toastTimeoutId = null;
-      }
-      const toast = document.getElementById('status-toast');
-      if (toast) {
-        toast.classList.add('hidden');
-      }
-    }
-
-    /**
-     * Wyświetla krótki komunikat w aplikacji zamiast alert() i automatycznie ukrywa go po 5000 ms (5 s).
-     * Każde nowe powiadomienie resetuje poprzedni licznik czasu.
-     */
-    function showToast(message, type = 'info') {
-      const toast = document.getElementById('status-toast');
-      const toastText = document.getElementById('status-toast-text');
-      if (!toast || !toastText) return;
-
-      if (toastTimeoutId !== null) {
-        clearTimeout(toastTimeoutId);
-        toastTimeoutId = null;
-      }
-
-      toast.className = 'mt-3 rounded-2xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-3 transition';
-      if (type === 'success') {
-        toast.classList.add('bg-emerald-500/15', 'border-emerald-500/40', 'text-emerald-200');
-      } else if (type === 'warn') {
-        toast.classList.add('bg-amber-500/15', 'border-amber-500/40', 'text-amber-200');
-      } else {
-        toast.classList.add('bg-surface-850', 'border-slate-700', 'text-slate-200');
-      }
-
-      toastText.textContent = message;
-      toast.classList.remove('hidden');
-
-      toastTimeoutId = setTimeout(() => {
-        toastTimeoutId = null;
-        const currentToast = document.getElementById('status-toast');
-        if (currentToast) {
-          currentToast.classList.add('hidden');
-        }
-      }, TOAST_DURATION_MS);
-    }
-
-    /**
-     * Konfiguruje manifest PWA (Blob URL dla podglądu + podgląd JSON w modalu).
-     */
     function setupPwaManifest() {
       try {
-        const manifestObj = {
-          id: '/',
-          name: 'InfinityApp — Zdrowie i Trening',
+        const linkEl = document.getElementById('dynamic-manifest');
+        if (!linkEl) return;
+        const manifest = {
+          name: 'InfinityApp',
           short_name: 'InfinityApp',
-          start_url: '/',
-          scope: '/',
+          start_url: '.',
           display: 'standalone',
-          orientation: 'portrait-primary',
-          background_color: '#090d16',
-          theme_color: '#090d16',
-          lang: 'pl',
-          icons: [
-            {
-              src: '/icons/icon-192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/icons/icon-512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable',
-            },
-          ],
+          background_color: '#070a10',
+          theme_color: '#0b0f17',
         };
-
-        const jsonString = JSON.stringify(manifestObj, null, 2);
-        const manifestLink = document.getElementById('dynamic-manifest-link');
-        const previewCode = document.getElementById('manifest-preview-code');
-
-        if (previewCode) {
-          previewCode.textContent = jsonString;
-        }
-
-        if (manifestLink && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
-          const blob = new Blob([jsonString], { type: 'application/manifest+json' });
-          const blobUrl = URL.createObjectURL(blob);
-          manifestLink.setAttribute('href', blobUrl);
-        }
-      } catch (err) {
-        console.warn('Nie udało się wygenerować dynamicznego manifestu:', err);
-      }
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        linkEl.href = URL.createObjectURL(blob);
+      } catch (_) {}
     }
 
-    /**
-     * Sprawdza czy aplikacja działa już w trybie standalone (np. dodana na ekran główny iOS/Android)
-     * oraz czy należy pokazać baner instrukcji dla iOS.
-     */
     function detectPwaModeAndIosBanner() {
-      const isStandalone =
-        window.matchMedia('(display-mode: standalone)').matches ||
-        window.navigator.standalone === true;
-
-      const modeBadge = document.getElementById('pwa-mode-badge');
-      if (modeBadge) {
-        modeBadge.textContent = isStandalone ? 'Ekran główny' : 'Przeglądarka';
-        if (isStandalone) {
-          modeBadge.className =
-            'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
-        }
-      }
-
-      const ua = window.navigator.userAgent || '';
-      const isIosDevice = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const banner = document.getElementById('ios-install-banner');
-
-      if (banner && isIosDevice && !isStandalone && !state.iosBannerDismissed) {
+      if (!banner || state.iosBannerDismissed) return;
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isIos && !isStandalone) {
         banner.classList.remove('hidden');
       }
     }
 
-    /**
-     * Formatuje bieżącą datę po polsku.
-     */
     function renderHeaderDate() {
-      const label = document.getElementById('today-date-label');
-      if (!label) return;
-      const now = new Date();
-      const formatted = now.toLocaleDateString('pl-PL', {
+      const el = document.getElementById('header-date');
+      if (!el) return;
+      el.textContent = new Date().toLocaleDateString('pl-PL', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
       });
-      label.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
     }
 
-    /**
-     * Przełącza aktywną zakładkę aplikacji.
-     */
-    function switchTab(tabName) {
-      const validTabs = ['water', 'calories', 'workout', 'video'];
-      if (!validTabs.includes(tabName)) return;
+    function getCompletedSetsCount() {
+      let total = 0;
+      Object.values(state.customPlans).forEach((plan) => {
+        (plan.days || []).forEach((day) => {
+          (day.exercises || []).forEach((ex) => {
+            total += (ex.doneSets || []).filter(Boolean).length;
+          });
+        });
+      });
+      return total;
+    }
 
+    function renderWaterAndSummary() {
+      const pct = Math.min(100, Math.round((state.waterMl / Math.max(1, state.waterGoalMl)) * 100));
+      const summaryLabel = document.getElementById('water-summary-label');
+      const percentLabel = document.getElementById('water-percent-label');
+      const bar = document.getElementById('water-progress-bar');
+      const goalInput = document.getElementById('water-goal-input');
+      const listEl = document.getElementById('water-history-list');
+      const calSummary = document.getElementById('summary-calories-value');
+      const setsSummary = document.getElementById('summary-sets-value');
+
+      if (summaryLabel) summaryLabel.textContent = `${state.waterMl} / ${state.waterGoalMl} ml`;
+      if (percentLabel) percentLabel.textContent = `${pct}% celu`;
+      if (bar) bar.style.width = `${pct}%`;
+      if (goalInput) goalInput.value = state.waterGoalMl;
+      if (calSummary) calSummary.textContent = `${Math.round(state.loggedCalories)} kcal`;
+      if (setsSummary) setsSummary.textContent = `${getCompletedSetsCount()} serii`;
+
+      if (listEl) {
+        listEl.innerHTML = '';
+        if (state.waterHistory.length === 0) {
+          listEl.innerHTML = '<li class="text-xs text-slate-500">Brak wpisów wody dzisiaj.</li>';
+        } else {
+          state.waterHistory.slice().reverse().forEach((entry) => {
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between rounded-xl bg-surface-900 px-3 py-2 border border-slate-800/80';
+            li.innerHTML = `<span>+${entry.amount} ml</span><span class="text-xs text-slate-500">${entry.time}</span>`;
+            listEl.appendChild(li);
+          });
+        }
+      }
+    }
+
+    function addWater(amount) {
+      const clean = Math.round(Number(amount));
+      if (!Number.isFinite(clean) || clean <= 0) {
+        showToast('Podaj poprawną ilość wody w ml.', 'warn');
+        return;
+      }
+      state.waterMl += clean;
+      const time = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+      state.waterHistory.push({ amount: clean, time });
+      renderWaterAndSummary();
+      saveState();
+      showToast(`Dodano +${clean} ml wody.`, 'success');
+    }
+
+    function calculateMealTotals() {
+      return state.mealIngredients.reduce((acc, item) => {
+        const factor = Math.max(0, Number(item.grams) || 0) / 100;
+        acc.kcal += (Number(item.kcalPer100g) || 0) * factor;
+        acc.protein += (Number(item.proteinPer100g) || 0) * factor;
+        acc.fat += (Number(item.fatPer100g) || 0) * factor;
+        acc.carbs += (Number(item.carbsPer100g) || 0) * factor;
+        return acc;
+      }, { kcal: 0, protein: 0, fat: 0, carbs: 0 });
+    }
+
+    function renderMealEstimator() {
+      const totals = calculateMealTotals();
+      const totalEl = document.getElementById('meal-total-kcal');
+      const macrosEl = document.getElementById('meal-macros-summary');
+      const listEl = document.getElementById('meal-ingredients-list');
+      const loggedEl = document.getElementById('logged-calories-display');
+
+      if (totalEl) totalEl.textContent = `${Math.round(totals.kcal)} kcal`;
+      if (loggedEl) loggedEl.textContent = `${Math.round(state.loggedCalories)} kcal`;
+
+      if (macrosEl) {
+        macrosEl.innerHTML = `
+          <div class="rounded-xl bg-surface-900 border border-slate-800 p-2.5">
+            <div class="text-[11px] text-slate-400">Białko</div>
+            <div class="text-sm font-bold text-emerald-300">${totals.protein.toFixed(1)} g</div>
+          </div>
+          <div class="rounded-xl bg-surface-900 border border-slate-800 p-2.5">
+            <div class="text-[11px] text-slate-400">Tłuszcze</div>
+            <div class="text-sm font-bold text-amber-300">${totals.fat.toFixed(1)} g</div>
+          </div>
+          <div class="rounded-xl bg-surface-900 border border-slate-800 p-2.5">
+            <div class="text-[11px] text-slate-400">Węglowodany</div>
+            <div class="text-sm font-bold text-sky-300">${totals.carbs.toFixed(1)} g</div>
+          </div>
+        `;
+      }
+
+      if (listEl) {
+        listEl.innerHTML = '';
+        state.mealIngredients.forEach((item) => {
+          const itemKcal = Math.round(((Number(item.kcalPer100g) || 0) * (Number(item.grams) || 0)) / 100);
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 rounded-2xl bg-surface-900 border border-slate-800 px-3.5 py-2.5';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white truncate">${item.name}</div>
+              <div class="text-xs text-slate-400">${item.grams} g • ${item.kcalPer100g} kcal / 100g</div>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="text-sm font-bold text-emerald-300">${itemKcal} kcal</span>
+              <button type="button" data-remove-id="${item.id}" class="remove-ing-btn text-xs text-slate-400 hover:text-rose-300 px-2 py-1 rounded-lg">
+                Usuń
+              </button>
+            </div>
+          `;
+          listEl.appendChild(row);
+        });
+
+        listEl.querySelectorAll('.remove-ing-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.getAttribute('data-remove-id'));
+            if (state.mealIngredients.length <= 1) {
+              showToast('Zostaw przynajmniej jeden składnik w posiłku.', 'warn');
+              return;
+            }
+            state.mealIngredients = state.mealIngredients.filter((x) => x.id !== id);
+            renderMealEstimator();
+            saveState();
+          });
+        });
+      }
+    }
+
+    function renderWorkoutPlan() {
+      if (!state.customPlans[state.workoutGoal]) {
+        state.workoutGoal = 'strength';
+      }
+      const plan = state.customPlans[state.workoutGoal];
+      if (!Array.isArray(plan.days) || plan.days.length === 0) {
+        state.customPlans = buildDefaultPlans();
+      }
+      const activePlan = state.customPlans[state.workoutGoal];
+      if (state.workoutDayIndex >= activePlan.days.length) {
+        state.workoutDayIndex = 0;
+      }
+
+      document.querySelectorAll('.goal-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-goal') === state.workoutGoal;
+        btn.className = active
+          ? 'goal-btn py-2 px-3 rounded-2xl text-xs sm:text-sm font-bold border bg-emerald-500/20 border-emerald-500 text-emerald-200 transition'
+          : 'goal-btn py-2 px-3 rounded-2xl text-xs sm:text-sm font-bold border bg-surface-900 border-slate-800 text-slate-400 hover:text-slate-200 transition';
+      });
+
+      const daysBar = document.getElementById('workout-days-bar');
+      if (daysBar) {
+        daysBar.innerHTML = '';
+        activePlan.days.forEach((day, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const selected = idx === state.workoutDayIndex;
+          btn.className = selected
+            ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 transition'
+            : 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-surface-900 text-slate-300 border border-slate-800 hover:bg-surface-800 transition';
+          btn.textContent = day.title;
+          btn.addEventListener('click', () => {
+            state.workoutDayIndex = idx;
+            renderWorkoutPlan();
+            saveState();
+          });
+          daysBar.appendChild(btn);
+        });
+      }
+
+      const day = activePlan.days[state.workoutDayIndex];
+      const listEl = document.getElementById('workout-exercises-list');
+      const progEl = document.getElementById('workout-progress-label');
+
+      let totalSets = 0;
+      let doneSets = 0;
+      (day.exercises || []).forEach((ex) => {
+        const arr = ex.doneSets || [];
+        totalSets += arr.length;
+        doneSets += arr.filter(Boolean).length;
+      });
+      if (progEl) progEl.textContent = `${doneSets} / ${totalSets} serii`;
+
+      if (listEl) {
+        listEl.innerHTML = '';
+        (day.exercises || []).forEach((ex, exIdx) => {
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl bg-surface-900 border border-slate-800 p-4 space-y-3';
+
+          const setButtonsHtml = (ex.doneSets || []).map((isDone, sIdx) => `
+            <button
+              type="button"
+              data-ex-idx="${exIdx}"
+              data-set-idx="${sIdx}"
+              class="set-toggle-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                isDone
+                  ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                  : 'bg-surface-950 border-slate-700 text-slate-300 hover:border-slate-500'
+              }"
+            >
+              Seria ${sIdx + 1}
+            </button>
+          `).join('');
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-white">${ex.name}</div>
+                <div class="text-xs text-slate-400">${ex.muscle} • ${ex.reps} powt.</div>
+              </div>
+              <button type="button" data-del-ex="${exIdx}" class="del-ex-btn text-xs text-slate-500 hover:text-rose-300">Usuń</button>
+            </div>
+            <div class="flex flex-wrap gap-2">${setButtonsHtml}</div>
+          `;
+          listEl.appendChild(card);
+        });
+
+        listEl.querySelectorAll('.set-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const exIdx = Number(btn.getAttribute('data-ex-idx'));
+            const setIdx = Number(btn.getAttribute('data-set-idx'));
+            const current = Boolean(day.exercises[exIdx]?.doneSets?.[setIdx]);
+            day.exercises[exIdx].doneSets[setIdx] = !current;
+            renderWorkoutPlan();
+            renderWaterAndSummary();
+            saveState();
+          });
+        });
+
+        listEl.querySelectorAll('.del-ex-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const exIdx = Number(btn.getAttribute('data-del-ex'));
+            day.exercises.splice(exIdx, 1);
+            renderWorkoutPlan();
+            renderWaterAndSummary();
+            saveState();
+            showToast('Usunięto ćwiczenie z dnia treningowego.', 'info');
+          });
+        });
+      }
+    }
+
+    function renderExerciseLibrary() {
+      const listEl = document.getElementById('exercise-library-list');
+      if (!listEl) return;
+
+      const q = state.exerciseSearch.trim().toLowerCase();
+      const filtered = EXERCISE_LIBRARY.filter((item) => {
+        const matchesQuery = !q || item.name.toLowerCase().includes(q) || item.muscle.toLowerCase().includes(q);
+        const matchesMuscle = state.exerciseMuscleFilter === 'all' || item.muscle === state.exerciseMuscleFilter;
+        const matchesEq = state.exerciseEquipmentFilter === 'all' || item.equipment === state.exerciseEquipmentFilter;
+        return matchesQuery && matchesMuscle && matchesEq;
+      });
+
+      listEl.innerHTML = '';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="text-xs text-slate-500 col-span-2">Brak ćwiczeń spełniających filtry.</div>';
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-surface-900 border border-slate-800 p-3.5 flex flex-col justify-between gap-3';
+        card.innerHTML = `
+          <div>
+            <div class="text-sm font-bold text-white">${item.name}</div>
+            <div class="text-xs text-slate-400 mt-0.5">${item.muscle} • ${item.equipment} • ${item.sets} x ${item.reps}</div>
+          </div>
+          <button type="button" data-add-lib="${item.id}" class="add-lib-btn w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-bold text-sky-200 transition">
+            + Dodaj do aktywnego dnia
+          </button>
+        `;
+        listEl.appendChild(card);
+      });
+
+      listEl.querySelectorAll('.add-lib-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const libId = btn.getAttribute('data-add-lib');
+          const found = EXERCISE_LIBRARY.find((x) => x.id === libId);
+          if (!found) return;
+          const day = state.customPlans[state.workoutGoal]?.days?.[state.workoutDayIndex];
+          if (!day) return;
+          day.exercises.push({
+            id: `${found.id}-${Date.now()}`,
+            name: found.name,
+            muscle: found.muscle,
+            sets: found.sets,
+            reps: found.reps,
+            doneSets: Array.from({ length: found.sets }, () => false),
+          });
+          renderWorkoutPlan();
+          saveState();
+          showToast(`Dodano „${found.name}” do planu.`, 'success');
+        });
+      });
+    }
+
+    function buildTrainerReply(trainer, userMessage) {
+      const q = userMessage.toLowerCase();
+      if (q.includes('wod') || q.includes('pić') || q.includes('ml')) {
+        return `Masz dziś wypite ${state.waterMl} ml / ${state.waterGoalMl} ml. ${trainer.replyHint}`;
+      }
+      if (q.includes('kalor') || q.includes('jedz') || q.includes('dieta') || q.includes('białk')) {
+        return `Masz dziś zapisane ${Math.round(state.loggedCalories)} kcal. ${trainer.replyHint}`;
+      }
+      if (q.includes('plan') || q.includes('trening') || q.includes('serii') || q.includes('ćwicz')) {
+        return `W sekcji „Plan” możesz odhaczać serie lub dobierać nowe ćwiczenia z bazy. ${trainer.replyHint}`;
+      }
+      return `${trainer.replyHint} W sprawie „${userMessage.trim()}” zacznij od rozgrzewki i zapisania wyniku w planie.`;
+    }
+
+    function renderTrainersView() {
+      const listEl = document.getElementById('trainers-list');
+      const profileEl = document.getElementById('selected-trainer-profile');
+      const headingEl = document.getElementById('trainer-chat-heading');
+      const messagesEl = document.getElementById('trainer-chat-messages');
+      if (!listEl || !profileEl || !headingEl || !messagesEl) return;
+
+      const selected = TRAINERS.find((tr) => tr.id === state.selectedTrainerId) || TRAINERS[0];
+      state.selectedTrainerId = selected.id;
+
+      listEl.innerHTML = '';
+      TRAINERS.forEach((tr) => {
+        const isSelected = tr.id === selected.id;
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = isSelected
+          ? 'text-left rounded-2xl bg-emerald-500/15 border border-emerald-500 p-3.5 transition'
+          : 'text-left rounded-2xl bg-surface-900 hover:bg-surface-800 border border-slate-800 p-3.5 transition';
+
+        cardBtn.innerHTML = `
+          <div class="flex items-center gap-3">
+            <img src="${tr.photoUrl}" alt="${tr.fullName}" class="w-12 h-12 rounded-xl object-cover border border-slate-700 shrink-0" />
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-white truncate">${tr.fullName}</div>
+              <div class="text-[11px] text-emerald-300 truncate">${tr.experience}</div>
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 mt-2 line-clamp-2">${tr.shortBio}</p>
+        `;
+
+        cardBtn.addEventListener('click', () => {
+          state.selectedTrainerId = tr.id;
+          renderTrainersView();
+          saveState();
+          showToast(`Wybrano trenera: ${tr.fullName}.`, 'info');
+        });
+
+        listEl.appendChild(cardBtn);
+      });
+
+      profileEl.innerHTML = `
+        <img
+          src="${selected.photoUrl}"
+          alt="${selected.fullName}"
+          class="w-20 h-20 rounded-2xl object-cover border border-emerald-500/30 shrink-0"
+        />
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-lg font-bold text-white">${selected.fullName}</h3>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+              ${selected.experience}
+            </span>
+          </div>
+          <div class="text-xs font-medium text-slate-300">
+            Data urodzenia: <span class="text-white">${selected.birthDate}</span> • ${selected.role}
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
+            ${selected.shortBio}
+          </p>
+        </div>
+      `;
+
+      headingEl.textContent = `Czat z trenerem: ${selected.fullName}`;
+
+      const chatHistory = state.trainerChats[selected.id] || [];
+      messagesEl.innerHTML = '';
+
+      chatHistory.forEach((msg) => {
+        const isUser = msg.sender === 'user';
+        const bubbleWrap = document.createElement('div');
+        bubbleWrap.className = isUser ? 'flex justify-end' : 'flex justify-start';
+
+        const bubble = document.createElement('div');
+        bubble.className = isUser
+          ? 'max-w-[85%] rounded-2xl rounded-br-sm bg-emerald-500 text-slate-950 px-3.5 py-2.5 text-sm font-medium'
+          : 'max-w-[85%] rounded-2xl rounded-bl-sm bg-surface-850 border border-slate-800 text-slate-100 px-3.5 py-2.5 text-sm';
+
+        bubble.innerHTML = `
+          <div>${msg.text}</div>
+          <div class="text-[10px] mt-1 ${isUser ? 'text-slate-900/75 text-right' : 'text-slate-500'}">${msg.time || ''}</div>
+        `;
+
+        bubbleWrap.appendChild(bubble);
+        messagesEl.appendChild(bubbleWrap);
+      });
+
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function switchTab(tabName) {
+      const validTabs = ['water', 'calories', 'workout', 'video', 'trainers'];
+      if (!validTabs.includes(tabName)) return;
       state.activeTab = tabName;
 
       validTabs.forEach((t) => {
-        const viewEl = document.getElementById(`view-${t}`);
-        if (viewEl) {
-          viewEl.classList.toggle('hidden', t !== tabName);
-        }
+        const view = document.getElementById(`view-${t}`);
+        if (view) view.classList.toggle('hidden', t !== tabName);
       });
 
       document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
-        const isCurrent = btn.getAttribute('data-tab') === tabName;
-        btn.className = isCurrent
-          ? 'nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-emerald-400 bg-emerald-500/10 transition'
+        const active = btn.getAttribute('data-tab') === tabName;
+        btn.className = active
+          ? 'nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-emerald-300 bg-emerald-500/15 transition'
           : 'nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition';
       });
 
+      if (tabName === 'trainers') {
+        renderTrainersView();
+      }
       saveState();
     }
 
-    /**
-     * Aktualizuje widoki licznika wody i podsumowania na ekranie głównym.
-     */
-    function renderWaterAndSummary() {
-      const goal = Math.max(500, Number(state.waterGoalMl) || 2500);
-      const current = Math.max(0, Number(state.waterMl) || 0);
-      const pct = Math.min(100, Math.round((current / goal) * 100));
-
-      const currentEl = document.getElementById('water-current-ml');
-      const goalLabelEl = document.getElementById('water-goal-label');
-      const pctEl = document.getElementById('water-percent-label');
-      const barEl = document.getElementById('water-progress-bar');
-      const headerKcalEl = document.getElementById('header-kcal-summary');
-      const dashKcalEl = document.getElementById('dashboard-kcal-val');
-      const goalInputEl = document.getElementById('water-goal-input');
-
-      if (goalInputEl && String(goalInputEl.value) !== String(goal)) {
-        goalInputEl.value = String(goal);
-      }
-      if (currentEl) currentEl.textContent = String(current);
-      if (goalLabelEl) goalLabelEl.textContent = `/ ${goal} ml`;
-      if (pctEl) pctEl.textContent = `${pct}%`;
-      if (barEl) barEl.style.width = `${pct}%`;
-
-      const kcalText = `${Math.round(state.loggedCalories)} kcal`;
-      if (headerKcalEl) headerKcalEl.textContent = kcalText;
-      if (dashKcalEl) dashKcalEl.textContent = kcalText;
-    }
-
-    /**
-     * Dodaje wskazaną ilość mililitrów wody do dzisiejszego bilansu.
-     */
-    function addWater(amountMl) {
-      const parsed = Math.round(Number(amountMl));
-      if (!Number.isFinite(parsed) || parsed <= 0) {
-        showToast('Podaj poprawną ilość wody w mililitrach.', 'warn');
-        return;
-      }
-      state.waterMl += parsed;
-      state.waterHistory.push(parsed);
-      renderWaterAndSummary();
-      saveState();
-      showToast(`Dodano +${parsed} ml wody.`, 'success');
-    }
-
-    /**
-     * Oblicza i renderuje makroskładniki oraz listę edytowalnych składników posiłku.
-     */
-    function renderMealEstimator() {
-      const listContainer = document.getElementById('meal-ingredients-list');
-      if (!listContainer) return;
-
-      let totalKcal = 0;
-      let totalProtein = 0;
-      let totalFat = 0;
-      let totalCarbs = 0;
-
-      listContainer.innerHTML = '';
-
-      state.mealIngredients.forEach((item) => {
-        const factor = Math.max(0, Number(item.grams) || 0) / 100;
-        const itemKcal = item.kcalPer100g * factor;
-        const itemProtein = item.proteinPer100g * factor;
-        const itemFat = item.fatPer100g * factor;
-        const itemCarbs = item.carbsPer100g * factor;
-
-        totalKcal += itemKcal;
-        totalProtein += itemProtein;
-        totalFat += itemFat;
-        totalCarbs += itemCarbs;
-
-        const row = document.createElement('div');
-        row.className = 'flex items-center justify-between gap-3 rounded-2xl bg-surface-900 border border-slate-800 px-3.5 py-2.5';
-
-        row.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="text-sm font-medium text-white truncate">${item.name}</div>
-            <div class="text-xs text-slate-400">
-              ${Math.round(itemKcal)} kcal • B: ${itemProtein.toFixed(1)}g • T: ${itemFat.toFixed(1)}g • W: ${itemCarbs.toFixed(1)}g
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <input
-              type="number"
-              min="0"
-              max="2500"
-              step="10"
-              value="${item.grams}"
-              data-ingredient-id="${item.id}"
-              aria-label="Gramatura dla ${item.name}"
-              class="ingredient-grams-input w-20 rounded-xl bg-surface-850 border border-slate-700 px-2 py-1.5 text-xs font-semibold text-white text-right focus:outline-none focus:border-emerald-500"
-            />
-            <span class="text-xs text-slate-400">g</span>
-          </div>
-        `;
-
-        listContainer.appendChild(row);
-      });
-
-      document.getElementById('meal-total-kcal').textContent = `${Math.round(totalKcal)} kcal`;
-      document.getElementById('meal-total-protein').textContent = `${totalProtein.toFixed(1)} g`;
-      document.getElementById('meal-total-fat').textContent = `${totalFat.toFixed(1)} g`;
-      document.getElementById('meal-total-carbs').textContent = `${totalCarbs.toFixed(1)} g`;
-
-      listContainer.querySelectorAll('.ingredient-grams-input').forEach((input) => {
-        input.addEventListener('input', (e) => {
-          const id = Number(e.target.getAttribute('data-ingredient-id'));
-          const newGrams = Math.max(0, Number(e.target.value) || 0);
-          const target = state.mealIngredients.find((ing) => ing.id === id);
-          if (target) {
-            target.grams = newGrams;
-            renderMealEstimator();
-            saveState();
-          }
-        });
-      });
-    }
-
-    /**
-     * Dodaje ćwiczenie z biblioteki do aktywnego dnia wybranego celu treningowego.
-     */
-    function addExerciseToCurrentDay(libraryId) {
-      const ex = EXERCISE_LIBRARY.find((item) => item.id === libraryId);
-      const plan = state.customPlans[state.workoutGoal] || state.customPlans.strength;
-      if (!ex || !plan) return;
-
-      if (state.workoutDayIndex >= plan.days.length) {
-        state.workoutDayIndex = 0;
-      }
-
-      const currentDay = plan.days[state.workoutDayIndex];
-      currentDay.exercises.push(createPlanExerciseEntry(ex));
-      renderWorkoutPlan();
-      saveState();
-      showToast(`Dodano „${ex.name}” do: ${currentDay.label}.`, 'success');
-    }
-
-    /**
-     * Usuwa wpis ćwiczenia z aktywnego dnia treningowego.
-     */
-    function removeExerciseFromCurrentDay(entryId) {
-      const plan = state.customPlans[state.workoutGoal] || state.customPlans.strength;
-      if (!plan) return;
-
-      const currentDay = plan.days[state.workoutDayIndex];
-      if (!currentDay) return;
-
-      currentDay.exercises = currentDay.exercises.filter((item) => item.entryId !== entryId);
-      renderWorkoutPlan();
-      saveState();
-      showToast('Usunięto ćwiczenie z aktywnego dnia.', 'info');
-    }
-
-    /**
-     * Renderuje przefiltrowaną bibliotekę ćwiczeń do wyboru.
-     */
-    function renderExerciseLibrary() {
-      const listContainer = document.getElementById('exercise-library-list');
-      const countEl = document.getElementById('exercise-library-count');
-      if (!listContainer) return;
-
-      const query = (state.exerciseSearch || '').trim().toLowerCase();
-      const muscleFilter = state.exerciseMuscleFilter || 'all';
-      const equipmentFilter = state.exerciseEquipmentFilter || 'all';
-
-      const filtered = EXERCISE_LIBRARY.filter((ex) => {
-        const matchesMuscle = muscleFilter === 'all' || ex.muscle === muscleFilter;
-        const matchesEquipment = equipmentFilter === 'all' || ex.equipment === equipmentFilter;
-        const matchesQuery =
-          !query ||
-          ex.name.toLowerCase().includes(query) ||
-          ex.muscle.toLowerCase().includes(query) ||
-          ex.equipment.toLowerCase().includes(query);
-        return matchesMuscle && matchesEquipment && matchesQuery;
-      });
-
-      if (countEl) {
-        countEl.textContent = `Wyświetlono ${filtered.length} z ${EXERCISE_LIBRARY.length} ćwiczeń`;
-      }
-
-      listContainer.innerHTML = '';
-
-      if (filtered.length === 0) {
-        const emptyBox = document.createElement('div');
-        emptyBox.className = 'rounded-2xl bg-surface-900 border border-slate-800 p-5 text-center text-sm text-slate-400';
-        emptyBox.textContent = 'Brak ćwiczeń spełniających wybrane filtry. Zmień wyszukiwanie lub kategorię.';
-        listContainer.appendChild(emptyBox);
-        return;
-      }
-
-      filtered.forEach((ex) => {
-        const card = document.createElement('div');
-        card.className = 'rounded-2xl bg-surface-900 border border-slate-800/90 p-3.5 sm:p-4 flex items-center justify-between gap-3';
-
-        card.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="text-sm font-semibold text-white">${ex.name}</div>
-            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-              <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
-                ${ex.muscle}
-              </span>
-              <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700/80">
-                ${ex.equipment}
-              </span>
-              <span class="text-xs text-slate-400">${ex.sets} • ${ex.reps}</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            data-add-exercise-id="${ex.id}"
-            class="add-exercise-btn px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 text-xs font-bold transition shrink-0"
-          >
-            + Dodaj
-          </button>
-        `;
-
-        listContainer.appendChild(card);
-      });
-
-      listContainer.querySelectorAll('.add-exercise-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const exId = btn.getAttribute('data-add-exercise-id');
-          if (exId) addExerciseToCurrentDay(exId);
-        });
-      });
-    }
-
-    /**
-     * Renderuje plan treningowy (dni, checklistę ćwiczeń i podsumowanie na ekranie głównym).
-     */
-    function renderWorkoutPlan() {
-      const plan = state.customPlans[state.workoutGoal] || state.customPlans.strength;
-      if (state.workoutDayIndex >= plan.days.length) {
-        state.workoutDayIndex = 0;
-      }
-
-      const goalSelect = document.getElementById('workout-goal-select');
-      if (goalSelect && goalSelect.value !== state.workoutGoal) {
-        goalSelect.value = state.workoutGoal;
-      }
-
-      const daysContainer = document.getElementById('workout-days-tabs');
-      const exercisesContainer = document.getElementById('workout-exercises-list');
-      const dashWorkoutEl = document.getElementById('dashboard-workout-val');
-
-      if (!daysContainer || !exercisesContainer) return;
-
-      daysContainer.innerHTML = '';
-      plan.days.forEach((day, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const active = idx === state.workoutDayIndex;
-        btn.className = active
-          ? 'px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs sm:text-sm whitespace-nowrap transition shrink-0'
-          : 'px-3.5 py-2 rounded-xl bg-surface-900 hover:bg-surface-800 border border-slate-800 text-slate-300 font-medium text-xs sm:text-sm whitespace-nowrap transition shrink-0';
-        btn.textContent = day.label;
-        btn.addEventListener('click', () => {
-          state.workoutDayIndex = idx;
-          renderWorkoutPlan();
-          saveState();
-        });
-        daysContainer.appendChild(btn);
-      });
-
-      const currentDay = plan.days[state.workoutDayIndex];
-      exercisesContainer.innerHTML = '';
-
-      let doneCount = 0;
-      currentDay.exercises.forEach((ex) => {
-        const isDone = Boolean(ex.done);
-        if (isDone) doneCount += 1;
-
-        const row = document.createElement('div');
-        row.className = isDone
-          ? 'w-full rounded-2xl bg-emerald-500/10 border border-emerald-500/35 p-4 flex items-center justify-between gap-3 transition'
-          : 'w-full rounded-2xl bg-surface-900 hover:bg-surface-800/80 border border-slate-800 p-4 flex items-center justify-between gap-3 transition';
-
-        row.innerHTML = `
-          <button type="button" class="toggle-exercise-done-btn flex-1 text-left flex items-center justify-between gap-3 min-w-0">
-            <div class="min-w-0">
-              <div class="text-sm sm:text-base font-semibold ${isDone ? 'line-through text-emerald-200' : 'text-white'}">${ex.name}</div>
-              <div class="text-xs text-slate-400 mt-1">${ex.sets} • ${ex.reps} • Przerwa: ${ex.rest}</div>
-            </div>
-            <div class="w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 ${
-              isDone
-                ? 'bg-emerald-500 border-emerald-500 text-slate-950'
-                : 'border-slate-600 text-transparent'
-            }">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-          </button>
-          <button
-            type="button"
-            data-remove-entry-id="${ex.entryId}"
-            aria-label="Usuń ${ex.name} z planu"
-            class="remove-exercise-btn p-2 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition shrink-0"
-            title="Usuń z planu"
-          >
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        `;
-
-        row.querySelector('.toggle-exercise-done-btn')?.addEventListener('click', () => {
-          ex.done = !ex.done;
-          renderWorkoutPlan();
-          saveState();
-        });
-
-        row.querySelector('.remove-exercise-btn')?.addEventListener('click', () => {
-          removeExerciseFromCurrentDay(ex.entryId);
-        });
-
-        exercisesContainer.appendChild(row);
-      });
-
-      if (dashWorkoutEl) {
-        dashWorkoutEl.textContent = `${doneCount} / ${currentDay.exercises.length} ćwiczeń`;
-      }
-    }
-
-    /**
-     * Inicjalizuje wszystkie nasłuchiwacze zdarzeń po załadowaniu DOM.
-     */
     function initEvents() {
-      // Zamknięcie komunikatu toast
-      document.getElementById('close-toast-btn')?.addEventListener('click', () => {
-        hideToast();
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-tab');
+          if (tab) switchTab(tab);
+        });
       });
 
-      // Baner iOS
       document.getElementById('dismiss-ios-banner-btn')?.addEventListener('click', () => {
         state.iosBannerDismissed = true;
         document.getElementById('ios-install-banner')?.classList.add('hidden');
         saveState();
-        showToast('Baner instrukcji iOS ukryty.');
       });
 
-      // Modal z podglądem manifestu PWA
-      document.getElementById('open-manifest-info-btn')?.addEventListener('click', () => {
-        document.getElementById('pwa-info-modal')?.classList.remove('hidden');
-      });
-      document.getElementById('close-pwa-modal-btn')?.addEventListener('click', () => {
-        document.getElementById('pwa-info-modal')?.classList.add('hidden');
-      });
-
-      // Nawigacja dolna oraz skróty z ekranu głównego
-      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
-      });
-      document.querySelectorAll('.jump-tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-jump-tab')));
-      });
-
-      // Licznik wody: szybkie przyciski
-      document.querySelectorAll('.water-add-btn').forEach((btn) => {
-        btn.addEventListener('click', () => addWater(btn.getAttribute('data-add-water')));
-      });
-
-      // Cel dzienny wody
-      document.getElementById('water-goal-input')?.addEventListener('change', (e) => {
-        const val = Math.max(500, Math.min(8000, Number(e.target.value) || 2500));
-        state.waterGoalMl = val;
-        e.target.value = String(val);
+      document.getElementById('reset-day-btn')?.addEventListener('click', () => {
+        state.waterMl = 0;
+        state.waterHistory = [];
+        state.loggedCalories = 0;
+        state.customPlans = buildDefaultPlans();
         renderWaterAndSummary();
+        renderMealEstimator();
+        renderWorkoutPlan();
         saveState();
+        showToast('Zresetowano dane bieżącego dnia.', 'info');
       });
 
-      // Własna ilość ml
+      document.querySelectorAll('.water-add-btn').forEach((btn) => {
+        btn.addEventListener('click', () => addWater(btn.getAttribute('data-water-add')));
+      });
+
       document.getElementById('custom-water-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
         const input = document.getElementById('custom-water-input');
@@ -1466,140 +1133,161 @@
         input.value = '';
       });
 
-      // Cofnij ostatni wpis wody
-      document.getElementById('undo-water-btn')?.addEventListener('click', () => {
-        const last = state.waterHistory.pop();
-        if (!last) {
-          showToast('Brak wpisów wody do cofnięcia.', 'warn');
+      document.getElementById('water-goal-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('water-goal-input');
+        if (!input) return;
+        const val = Math.round(Number(input.value));
+        if (!Number.isFinite(val) || val < 500 || val > 8000) {
+          showToast('Cel dzienny powinien mieścić się między 500 a 8000 ml.', 'warn');
           return;
         }
-        state.waterMl = Math.max(0, state.waterMl - last);
+        state.waterGoalMl = val;
         renderWaterAndSummary();
         saveState();
-        showToast(`Cofnięto ostatni wpis (-${last} ml).`);
+        showToast(`Ustawiono nowy cel wody: ${val} ml.`, 'success');
       });
 
-      // Reset licznika wody
-      document.getElementById('reset-water-btn')?.addEventListener('click', () => {
-        state.waterMl = 0;
-        state.waterHistory = [];
-        renderWaterAndSummary();
-        saveState();
-        showToast('Zresetowano dzisiejszy licznik wody.');
-      });
+      document.getElementById('add-ingredient-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('ingredient-name-input');
+        const gramsEl = document.getElementById('ingredient-grams-input');
+        const kcalEl = document.getElementById('ingredient-kcal-input');
+        if (!nameEl || !gramsEl || !kcalEl) return;
 
-      // Moduł kalorii ze zdjęcia: podgląd pliku
-      document.getElementById('meal-photo-input')?.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        document.getElementById('meal-file-label').textContent = `Wybrano: ${file.name}`;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = document.getElementById('meal-preview-img');
-          const box = document.getElementById('meal-preview-box');
-          if (img && box && typeof ev.target?.result === 'string') {
-            img.src = ev.target.result;
-            box.classList.remove('hidden');
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+        const name = nameEl.value.trim();
+        const grams = Number(gramsEl.value);
+        const kcalPer100g = Number(kcalEl.value);
 
-      // Symulacja analizy AI posiłku
-      document.getElementById('analyze-meal-btn')?.addEventListener('click', () => {
-        const ctx = (document.getElementById('meal-context-input')?.value || '').toLowerCase();
-        const scale = ctx.includes('połow') || ctx.includes('50%') ? 0.5 : ctx.includes('70%') ? 0.7 : 1;
+        if (!name || !Number.isFinite(grams) || grams <= 0 || !Number.isFinite(kcalPer100g) || kcalPer100g < 0) {
+          showToast('Uzupełnij poprawnie nazwę, gramaturę i kalorie na 100g.', 'warn');
+          return;
+        }
 
-        state.mealIngredients = state.mealIngredients.map((item) => ({
-          ...item,
-          grams: Math.max(10, Math.round((item.grams * scale) / 10) * 10),
-        }));
+        state.mealIngredients.push({
+          id: Date.now(),
+          name,
+          grams,
+          kcalPer100g,
+          proteinPer100g: 0,
+          fatPer100g: 0,
+          carbsPer100g: 0,
+        });
 
+        nameEl.value = '';
+        gramsEl.value = '';
+        kcalEl.value = '';
         renderMealEstimator();
         saveState();
-        showToast('Zaktualizowano szacunek AI. Dostosuj gramaturę w razie potrzeby.', 'success');
+        showToast(`Dodano składnik: ${name}.`, 'success');
       });
 
-      // Zapisz posiłek do dzisiejszego dnia
-      document.getElementById('save-meal-to-day-btn')?.addEventListener('click', () => {
-        let sumKcal = 0;
-        state.mealIngredients.forEach((item) => {
-          sumKcal += (item.kcalPer100g * (Number(item.grams) || 0)) / 100;
-        });
-        const rounded = Math.round(sumKcal);
-        state.loggedCalories += rounded;
+      document.getElementById('log-meal-calories-btn')?.addEventListener('click', () => {
+        const totals = calculateMealTotals();
+        const addKcal = Math.round(totals.kcal);
+        if (addKcal <= 0) {
+          showToast('Suma posiłku wynosi 0 kcal.', 'warn');
+          return;
+        }
+        state.loggedCalories += addKcal;
+        renderMealEstimator();
         renderWaterAndSummary();
         saveState();
-        showToast(`Zapisano posiłek (${rounded} kcal) do dzisiejszego dnia.`, 'success');
+        showToast(`Dopisano +${addKcal} kcal do dzisiejszego licznika.`, 'success');
       });
 
-      // Plan treningowy: zmiana celu
-      document.getElementById('workout-goal-select')?.addEventListener('change', (e) => {
-        state.workoutGoal = e.target.value;
-        state.workoutDayIndex = 0;
-        renderWorkoutPlan();
+      document.getElementById('reset-logged-calories-btn')?.addEventListener('click', () => {
+        state.loggedCalories = 0;
+        renderMealEstimator();
+        renderWaterAndSummary();
         saveState();
+        showToast('Wyzerowano dzisiejsze kalorie.', 'info');
       });
 
-      // Przywrócenie domyślnych planów treningowych
-      document.getElementById('reset-workout-plan-btn')?.addEventListener('click', () => {
-        state.customPlans = buildDefaultPlans();
-        state.workoutDayIndex = 0;
-        renderWorkoutPlan();
-        saveState();
-        showToast('Przywrócono domyślny plan treningowy.', 'info');
+      document.querySelectorAll('.goal-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const goal = btn.getAttribute('data-goal');
+          if (!goal) return;
+          state.workoutGoal = goal;
+          state.workoutDayIndex = 0;
+          renderWorkoutPlan();
+          saveState();
+        });
       });
 
-      // Wyszukiwanie i filtrowanie w bazie ćwiczeń
       document.getElementById('exercise-search-input')?.addEventListener('input', (e) => {
-        state.exerciseSearch = e.target.value || '';
+        state.exerciseSearch = e.target.value;
         renderExerciseLibrary();
       });
 
-      document.getElementById('exercise-muscle-filter')?.addEventListener('change', (e) => {
+      document.getElementById('exercise-muscle-select')?.addEventListener('change', (e) => {
         state.exerciseMuscleFilter = e.target.value;
         renderExerciseLibrary();
       });
 
-      document.getElementById('exercise-equipment-filter')?.addEventListener('change', (e) => {
+      document.getElementById('exercise-equipment-select')?.addEventListener('change', (e) => {
         state.exerciseEquipmentFilter = e.target.value;
         renderExerciseLibrary();
       });
 
-      // Analiza wideo: podgląd pliku wideo
-      document.getElementById('workout-video-input')?.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        document.getElementById('video-file-label').textContent = `Wybrano wideo: ${file.name}`;
-        const videoPlayer = document.getElementById('video-preview-player');
-        const videoBox = document.getElementById('video-preview-box');
-        if (videoPlayer && videoBox && typeof URL !== 'undefined') {
-          videoPlayer.src = URL.createObjectURL(file);
-          videoBox.classList.remove('hidden');
+      document.getElementById('video-analysis-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const select = document.getElementById('video-exercise-select');
+        const tipEl = document.getElementById('video-tip-text');
+        const name = select ? select.value : 'Ćwiczenie';
+        const found = EXERCISE_LIBRARY.find((x) => x.name === name);
+        if (tipEl) {
+          tipEl.textContent = found
+            ? `${found.name}: ${found.cue}`
+            : `Zadbaj o płynny zakres ruchu i stabilny tułów podczas każdej serii (${name}).`;
         }
+        showToast(`Zaktualizowano wskazówkę dla: ${name}.`, 'success');
       });
 
-      // Analiza wideo: podgląd raportu dla wybranego ćwiczenia
-      document.getElementById('analyze-video-btn')?.addEventListener('click', () => {
-        const exerciseName = document.getElementById('video-exercise-select')?.value || 'Przysiad ze sztangą';
-        const sample = VIDEO_SAMPLE_REPORTS[exerciseName] || VIDEO_SAMPLE_REPORTS['Przysiad ze sztangą'];
-
-        document.getElementById('video-report-title').textContent = `Raport techniczny — ${exerciseName}`;
-        document.getElementById('video-good-text').textContent = sample.good;
-        document.getElementById('video-tip-text').textContent = sample.tip;
-
-        const errList = document.getElementById('video-errors-list');
-        if (errList) {
-          errList.innerHTML = sample.errors.map((errItem) => `<li>${errItem}</li>`).join('');
+      document.getElementById('trainer-chat-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('trainer-chat-input');
+        if (!input) return;
+        const text = input.value.trim();
+        if (!text) {
+          showToast('Wpisz wiadomość przed wysłaniem.', 'warn');
+          return;
         }
 
-        showToast(`Wygenerowano przykładowy raport techniczny dla: ${exerciseName}.`, 'success');
+        const trainer = TRAINERS.find((tr) => tr.id === state.selectedTrainerId) || TRAINERS[0];
+        if (!Array.isArray(state.trainerChats[trainer.id])) {
+          state.trainerChats[trainer.id] = buildDefaultTrainerChats()[trainer.id];
+        }
+
+        const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+        state.trainerChats[trainer.id].push({
+          id: `u-${Date.now()}`,
+          sender: 'user',
+          text,
+          time: timeLabel,
+        });
+
+        state.trainerChats[trainer.id].push({
+          id: `t-${Date.now() + 1}`,
+          sender: 'trainer',
+          text: buildTrainerReply(trainer, text),
+          time: timeLabel,
+        });
+
+        input.value = '';
+        renderTrainersView();
+        saveState();
+      });
+
+      document.getElementById('clear-trainer-chat-btn')?.addEventListener('click', () => {
+        const trainer = TRAINERS.find((tr) => tr.id === state.selectedTrainerId) || TRAINERS[0];
+        state.trainerChats[trainer.id] = buildDefaultTrainerChats()[trainer.id];
+        renderTrainersView();
+        saveState();
+        showToast(`Wyczyszczono czat z trenerem: ${trainer.fullName}.`, 'info');
       });
     }
 
-    /**
-     * Startuje aplikację po załadowaniu DOM.
-     */
     function initApp() {
       loadState();
       setupPwaManifest();
@@ -1609,6 +1297,7 @@
       renderMealEstimator();
       renderWorkoutPlan();
       renderExerciseLibrary();
+      renderTrainersView();
       initEvents();
       switchTab(state.activeTab);
     }
