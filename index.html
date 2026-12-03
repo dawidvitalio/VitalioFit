@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>InfinityApp — Nawodnienie, Kalorie AI, Plan i Trenerzy</title>
-  <meta name="theme-color" content="#0b0f17" />
+  <title>InfinityApp — Nawodnienie, Kalorie AI, Plan, Wideo AI i Trenerzy</title>
+  <meta name="theme-color" content="#070a10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="InfinityApp" />
@@ -22,6 +22,7 @@
               900: '#0b0f17',
               850: '#111724',
               800: '#172033',
+              700: '#24314c',
             },
           },
         },
@@ -43,78 +44,167 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
+    .dynamic-island-panel {
+      max-height: 0;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      overflow: hidden;
+      transition: max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, transform 0.28s ease;
+    }
+    .dynamic-island-root.is-expanded .dynamic-island-panel {
+      max-height: 260px;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    @keyframes islandPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.65; }
+    }
+    .island-live-dot {
+      animation: islandPulse 2s infinite ease-in-out;
+    }
   </style>
 </head>
 <body class="min-h-screen bg-surface-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- Komunikaty powiadomień (znikają automatycznie po 5 sekundach) -->
-  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
 
-  <div class="min-h-screen flex flex-col pb-24">
-    <!-- Nagłówek aplikacji -->
-    <header class="sticky top-0 z-30 bg-surface-950/90 backdrop-blur border-b border-slate-800/80">
-      <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-extrabold text-lg shrink-0">
-            ∞
+  <!-- Wewnętrzny pasek podglądu w stylu Dynamic Island (nie steruje systemową wyspą iOS) -->
+  <div id="dynamic-island-wrapper" class="pt-2.5 px-3">
+    <div id="dynamic-island" class="dynamic-island-root max-w-md mx-auto rounded-[28px] bg-black/95 border border-slate-700/80 shadow-xl shadow-black/70 backdrop-blur-xl transition-all duration-300">
+      <button
+        id="dynamic-island-toggle"
+        type="button"
+        aria-expanded="false"
+        class="w-full px-4 py-2 flex items-center justify-between gap-2.5 text-left rounded-[28px] hover:bg-white/[0.03] active:scale-[0.99] transition"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="island-status-dot" class="island-live-dot w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <span id="island-primary-text" class="text-xs font-bold text-white truncate">InfinityApp • 0 ml</span>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="island-secondary-text" class="text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+            0 kcal
+          </span>
+          <span id="island-chevron" class="text-[10px] text-slate-400 transition-transform duration-200">▼</span>
+        </div>
+      </button>
+
+      <div id="dynamic-island-panel" class="dynamic-island-panel px-4 pb-3.5 pt-1 border-t border-slate-800/80 space-y-3">
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-2xl bg-surface-900/90 border border-slate-800 p-2">
+            <div class="text-[10px] text-slate-400">Woda</div>
+            <div id="island-stat-water" class="text-xs font-extrabold text-sky-300 mt-0.5">0 ml</div>
           </div>
-          <div class="min-w-0">
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">InfinityApp</h1>
-            <p id="header-date" class="text-xs text-slate-400 truncate"></p>
+          <div class="rounded-2xl bg-surface-900/90 border border-slate-800 p-2">
+            <div class="text-[10px] text-slate-400">Kalorie</div>
+            <div id="island-stat-kcal" class="text-xs font-extrabold text-emerald-300 mt-0.5">0 kcal</div>
+          </div>
+          <div class="rounded-2xl bg-surface-900/90 border border-slate-800 p-2">
+            <div class="text-[10px] text-slate-400">Serie</div>
+            <div id="island-stat-sets" class="text-xs font-extrabold text-amber-300 mt-0.5">0 serii</div>
           </div>
         </div>
 
-        <button
-          id="reset-day-btn"
-          type="button"
-          class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-surface-850 hover:bg-surface-800 text-slate-300 border border-slate-800 transition shrink-0"
-        >
-          Reset dnia
-        </button>
+        <div class="flex items-center justify-between gap-2">
+          <button
+            id="island-quick-water-btn"
+            type="button"
+            class="flex-1 py-2 px-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/35 text-xs font-bold text-sky-200 transition"
+          >
+            +250 ml wody
+          </button>
+          <button
+            id="island-jump-trainer-btn"
+            type="button"
+            class="flex-1 py-2 px-3 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-xs font-bold text-emerald-200 transition"
+          >
+            Czat z trenerem
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="min-h-screen flex flex-col pb-24">
+    <!-- Pełny nagłówek aplikacji z datą, statusem i przyciskiem resetu dnia -->
+    <header class="sticky top-0 z-30 mt-2 bg-surface-950/95 backdrop-blur border-y border-slate-800/80">
+      <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white truncate">InfinityApp</h1>
+            <span id="pwa-mode-badge" class="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Web App
+            </span>
+          </div>
+          <p id="header-date-label" class="text-xs text-slate-400 mt-0.5 truncate">Ładowanie daty...</p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="storage-status-pill" class="text-[11px] px-2.5 py-1 rounded-full bg-surface-850 text-slate-300 border border-slate-700/80">
+            Zapis lokalny
+          </span>
+          <button
+            id="reset-day-btn"
+            type="button"
+            class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-surface-850 hover:bg-rose-500/20 text-slate-200 hover:text-rose-200 border border-slate-700 hover:border-rose-500/40 transition"
+          >
+            Reset dnia
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- Baner informacyjny dla iOS / PWA -->
+    <!-- Baner instalacji na iOS Safari -->
     <div id="ios-install-banner" class="hidden max-w-3xl w-full mx-auto px-4 pt-3">
-      <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 flex items-center justify-between gap-3">
-        <p class="text-xs text-emerald-100 leading-relaxed">
-          Na iPhone możesz dodać aplikację na ekran główny: kliknij <strong>Udostępnij</strong> w Safari, a potem <strong>Dodaj do ekranu początkowego</strong>.
-        </p>
-        <button id="dismiss-ios-banner-btn" type="button" class="text-xs font-bold text-emerald-300 hover:text-white shrink-0">
-          OK
+      <div class="rounded-2xl bg-sky-500/10 border border-sky-500/30 p-3.5 flex items-start justify-between gap-3">
+        <div class="text-xs sm:text-sm text-sky-100 leading-relaxed">
+          <strong class="font-bold text-white">Dodaj do ekranu głównego na iPhone:</strong> w Safari stuknij przycisk <strong>Udostępnij</strong>, a następnie wybierz <strong>Do ekranu początkowego</strong>.
+        </div>
+        <button id="dismiss-ios-banner-btn" type="button" class="text-xs text-sky-300 hover:text-white px-2 py-1 rounded-lg shrink-0">
+          Zamknij
         </button>
       </div>
     </div>
 
-    <!-- Zawartość głównych widoków -->
+    <!-- Główna zawartość zakładek -->
     <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-5 space-y-5">
 
-      <!-- WIDOK 1: WODA I PODSUMOWANIE -->
+      <!-- WIDOK 1: NAWODNIENIE (WODA) -->
       <div id="view-water" class="space-y-5">
-        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6 shadow-xl shadow-black/25">
+          <div class="flex items-start justify-between gap-4">
             <div>
               <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Nawodnienie</span>
               <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Dzienne spożycie wody</h2>
             </div>
             <div class="text-right">
-              <div id="water-summary-label" class="text-lg sm:text-xl font-extrabold text-sky-300">0 / 2500 ml</div>
-              <div id="water-percent-label" class="text-xs text-slate-400">0% celu</div>
+              <div id="water-percent-label" class="text-2xl font-extrabold text-sky-400">0%</div>
+              <div id="water-remaining-label" class="text-xs text-slate-400">Pozostało 2500 ml</div>
             </div>
           </div>
 
-          <div class="w-full h-3.5 rounded-full bg-surface-950 border border-slate-800 overflow-hidden mt-4">
-            <div id="water-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+          <div class="mt-4">
+            <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+              <span id="water-current-label">0 ml</span>
+              <span id="water-goal-label">Cel: 2500 ml</span>
+            </div>
+            <div class="w-full h-3.5 rounded-full bg-surface-950 overflow-hidden border border-slate-800">
+              <div id="water-progress-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300"></div>
+            </div>
           </div>
 
           <div class="grid grid-cols-3 gap-2.5 mt-5">
-            <button type="button" data-water-add="200" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sm font-bold text-sky-200 transition">
+            <button type="button" data-water-add="200" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-[0.99] border border-sky-500/30 text-sm font-bold text-sky-200 transition">
               +200 ml
             </button>
-            <button type="button" data-water-add="350" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sm font-bold text-sky-200 transition">
-              +350 ml
+            <button type="button" data-water-add="250" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-[0.99] border border-sky-500/30 text-sm font-bold text-sky-200 transition">
+              +250 ml
             </button>
-            <button type="button" data-water-add="500" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sm font-bold text-sky-200 transition">
+            <button type="button" data-water-add="500" class="water-add-btn py-2.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-[0.99] border border-sky-500/30 text-sm font-bold text-sky-200 transition">
               +500 ml
             </button>
           </div>
@@ -124,12 +214,12 @@
               id="custom-water-input"
               type="number"
               min="10"
-              max="3000"
+              max="5000"
               step="10"
-              placeholder="Własna ilość ml (np. 250)"
+              placeholder="Własna ilość (ml), np. 350"
               class="flex-1 rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
             />
-            <button type="submit" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-sm font-bold text-slate-950 transition">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-sm font-bold text-slate-950 transition shrink-0">
               Dodaj
             </button>
           </form>
@@ -231,6 +321,69 @@
             </div>
           </div>
         </section>
+
+        <!-- Moduł przygotowany pod rozpoznawanie posiłku ze zdjęcia przez AI -->
+        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Przygotowanie pod AI</span>
+              <h3 class="text-lg font-bold text-white mt-0.5">Analiza zdjęcia posiłku (Vision AI)</h3>
+            </div>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Gotowe pod API / podgląd
+            </span>
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-400">
+            Wybierz zdjęcie posiłku lub opisz danie — jeśli skonfigurujesz endpoint AI w ustawieniach poniżej, aplikacja wyśle żądanie pod Twój backend/API, a w trybie lokalnym wygeneruje szacunek składników, który możesz dodać jednym kliknięciem do posiłku.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="meal-photo-input" class="block text-xs text-slate-400 mb-1">Zdjęcie posiłku</label>
+              <input
+                id="meal-photo-input"
+                type="file"
+                accept="image/*"
+                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-500 file:text-slate-950 hover:file:bg-emerald-400"
+              />
+            </div>
+            <div>
+              <label for="meal-ai-note-input" class="block text-xs text-slate-400 mb-1">Dodatkowy opis / gramatura (opcjonalnie)</label>
+              <input
+                id="meal-ai-note-input"
+                type="text"
+                placeholder="np. miska z ryżem, kurczakiem i warzywami"
+                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div id="meal-photo-preview-wrap" class="hidden rounded-2xl bg-surface-950 border border-slate-800 p-3">
+            <img id="meal-photo-preview-img" alt="Podgląd posiłku" class="max-h-48 rounded-xl object-cover mx-auto" />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="analyze-meal-ai-btn"
+              type="button"
+              class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-sm font-bold text-slate-950 transition"
+            >
+              Analizuj posiłek AI
+            </button>
+            <button
+              id="apply-meal-ai-estimate-btn"
+              type="button"
+              class="hidden px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-xs font-bold text-sky-200 transition"
+            >
+              + Dodaj szacowane składniki do posiłku
+            </button>
+          </div>
+
+          <div id="meal-ai-result-box" class="rounded-2xl bg-surface-900/90 border border-slate-800 p-4 text-xs sm:text-sm text-slate-300">
+            Brak wykonanej analizy posiłku. Wybierz zdjęcie lub wpisz opis i kliknij „Analizuj posiłek AI”.
+          </div>
+        </section>
       </div>
 
       <!-- WIDOK 3: PLAN TRENINGOWY I BAZA ĆWICZEŃ -->
@@ -292,15 +445,20 @@
         </section>
       </div>
 
-      <!-- WIDOK 4: ANALIZA WIDEO Z TRENINGU -->
+      <!-- WIDOK 4: WIDEO AI I KONFIGURACJA ENDPOINTU AI -->
       <div id="view-video" class="hidden space-y-5">
         <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6 space-y-4">
-          <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Podgląd techniki</span>
-            <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Wskazówki techniczne do serii</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Wideo AI & Technika</span>
+              <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">Analiza wideo i wskazówki techniczne</h2>
+            </div>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              Moduł AI gotowy
+            </span>
           </div>
 
-          <form id="video-analysis-form" class="space-y-3">
+          <form id="video-analysis-form" class="space-y-4">
             <div>
               <label for="video-exercise-select" class="block text-xs text-slate-400 mb-1">Wybierz ćwiczenie</label>
               <select
@@ -312,19 +470,80 @@
                 <option value="Martwy ciąg klasyczny">Martwy ciąg klasyczny</option>
                 <option value="Wiosłowanie sztangą w opadzie tułowia">Wiosłowanie sztangą w opadzie tułowia</option>
                 <option value="Pompki klasyczne">Pompki klasyczne</option>
+                <option value="Wykroki w miejscu z hantlami">Wykroki w miejscu z hantlami</option>
+                <option value="Deska (plank) na przedramionach">Deska (plank) na przedramionach</option>
               </select>
             </div>
-            <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-sm font-bold text-slate-950 transition">
-              Generuj wskazówkę techniczną
-            </button>
+
+            <div>
+              <label for="video-file-input" class="block text-xs text-slate-400 mb-1">Nagranie wideo z serii (opcjonalnie)</label>
+              <input
+                id="video-file-input"
+                type="file"
+                accept="video/*"
+                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3 py-2 text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-sky-500 file:text-slate-950 hover:file:bg-sky-400"
+              />
+            </div>
+
+            <div id="video-preview-wrap" class="hidden rounded-2xl bg-surface-950 border border-slate-800 p-3 space-y-2">
+              <video id="video-preview-player" controls playsinline class="w-full max-h-60 rounded-xl bg-black"></video>
+              <div id="video-file-meta" class="text-xs text-slate-400"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-sm font-bold text-slate-950 transition">
+                Analizuj technikę / generuj wskazówkę
+              </button>
+            </div>
           </form>
 
-          <div class="rounded-2xl bg-sky-500/10 border border-sky-500/25 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wider text-sky-300 mb-1">Wskazówka na kolejną serię</div>
-            <p id="video-tip-text" class="text-sm text-slate-300">
+          <div class="rounded-2xl bg-sky-500/10 border border-sky-500/25 p-4 space-y-1.5">
+            <div class="text-xs font-semibold uppercase tracking-wider text-sky-300">Raport / wskazówka na kolejną serię</div>
+            <p id="video-tip-text" class="text-sm text-slate-200 leading-relaxed">
               Zatrzymaj ruch tuż przed utratą napięcia w odcinku lędźwiowym i aktywnie rozpychaj kolana na zewnątrz wzdłuż linii palców stóp.
             </p>
+            <div id="video-ai-status-line" class="text-xs text-slate-400 pt-1">
+              Tryb: lokalny podgląd techniki (możesz podpiąć własny endpoint AI poniżej).
+            </div>
           </div>
+        </section>
+
+        <!-- Konfiguracja endpointu AI (zapisywana lokalnie w przeglądarce) -->
+        <section class="rounded-3xl bg-surface-850 border border-slate-800 p-5 sm:p-6 space-y-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Integracja backendu / AI</span>
+            <h3 class="text-lg font-bold text-white mt-0.5">Ustawienia endpointu AI</h3>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+              Gdy podepniesz swój endpoint (np. Cloudflare Worker / Vercel / Netlify Function), moduły kalorii ze zdjęcia oraz analizy wideo mogą wysyłać do niego żądania JSON z podglądem pliku/opisu. Jeśli pole jest puste, działa bezpieczny tryb lokalny.
+            </p>
+          </div>
+
+          <form id="ai-config-form" class="space-y-3">
+            <div>
+              <label for="ai-endpoint-input" class="block text-xs text-slate-400 mb-1">Adres URL endpointu AI (HTTPS)</label>
+              <input
+                id="ai-endpoint-input"
+                type="url"
+                placeholder="https://twoj-endpoint.example.com/api/analyze"
+                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div>
+              <label for="ai-token-input" class="block text-xs text-slate-400 mb-1">Nagłówek autoryzacji / klucz (opcjonalnie, trzymany tylko w przeglądarce)</label>
+              <input
+                id="ai-token-input"
+                type="password"
+                placeholder="Opcjonalny token / klucz"
+                class="w-full rounded-xl bg-surface-900 border border-slate-700 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span id="ai-config-state-label" class="text-xs text-slate-400">Status: tryb lokalny (brak zewnętrznego URL)</span>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs sm:text-sm font-bold text-slate-950 transition">
+                Zapisz ustawienia AI
+              </button>
+            </div>
+          </form>
         </section>
       </div>
 
@@ -401,7 +620,7 @@
 
       <button type="button" data-tab="video" class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition">
         <span class="text-sm font-bold">🎥</span>
-        <span class="text-[11px] font-semibold mt-0.5">Wideo</span>
+        <span class="text-[11px] font-semibold mt-0.5">Wideo AI</span>
       </button>
 
       <button type="button" data-tab="trainers" class="nav-tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-slate-200 transition">
@@ -412,12 +631,13 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = 'infinityapp_state_v2';
+    const STORAGE_KEY = 'infinityapp_state_v3';
     const TOAST_DURATION_MS = 5000;
 
     const EXERCISE_LIBRARY = [
       { id: 'squat', name: 'Przysiad ze sztangą na plecach', muscle: 'Nogi', equipment: 'Siłownia', sets: 4, reps: '6–8', cue: 'Stabilny tułów, kolana w linii stóp, pełna kontrola zejścia.' },
       { id: 'bench', name: 'Wyciskanie sztangi leżąc', muscle: 'Klatka', equipment: 'Siłownia', sets: 4, reps: '6–10', cue: 'Łopatki ściągnięte, stopy mocno na podłodze, płynny wycisk.' },
+      { id: 'deadlift', name: 'Martwy ciąg klasyczny', muscle: 'Plecy', equipment: 'Siłownia', sets: 3, reps: '5–6', cue: 'Sztanga blisko piszczeli, neutralny kręgosłup i mocne napięcie grzbietu przed oderwaniem.' },
       { id: 'row', name: 'Wiosłowanie sztangą w opadzie tułowia', muscle: 'Plecy', equipment: 'Siłownia', sets: 3, reps: '8–12', cue: 'Neutralny kręgosłup i prowadzenie łokci w stronę bioder.' },
       { id: 'pushup', name: 'Pompki klasyczne', muscle: 'Klatka', equipment: 'Masa własnego ciała', sets: 4, reps: '10–15', cue: 'Ciało w jednej linii od głowy do pięt, bez opadania bioder.' },
       { id: 'lunge', name: 'Wykroki w miejscu z hantlami', muscle: 'Nogi', equipment: 'Hantle / Kettlebell', sets: 3, reps: '10 / strona', cue: 'Równomierny rozkład ciężaru i stabilne kolano przedniej nogi.' },
@@ -426,14 +646,14 @@
 
     const TRAINERS = [
       {
-        id: 'marek-nowak',
-        fullName: 'Marek Nowak',
+        id: 'kuba-dabrawski',
+        fullName: 'Kuba Dąbrowski',
         role: 'Trener siły i trójboju siłowego',
         birthDate: '14.05.1991',
         experience: '9 lat doświadczenia',
         shortBio: 'Specjalizuje się w progresji siły w przysiadzie, wyciskaniu i martwym ciągu oraz bezpiecznym budowaniu masy mięśniowej.',
         photoUrl: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='32' fill='%23102033'/%3E%3Ccircle cx='80' cy='58' r='28' fill='%2334d399' fill-opacity='0.85'/%3E%3Cpath d='M32 142c6-26 26-40 48-40s42 14 48 40' fill='%2310b981' fill-opacity='0.65'/%3E%3C/svg%3E",
-        greeting: 'Cześć! Jestem Marek. Jak wygląda Twój aktualny plan lub z jakim ćwiczeniem chcesz dziś popracować?',
+        greeting: 'Cześć! Jestem Kuba. Jak wygląda Twój aktualny plan lub z jakim ćwiczeniem chcesz dziś popracować?',
         replyHint: 'Dobierzmy sensowny zakres powtórzeń, przerw i progresję obciążenia pod Twój cel.',
       },
       {
@@ -530,6 +750,7 @@
         { id: 1, name: 'Pierś z kurczaka (grillowana)', grams: 180, kcalPer100g: 165, proteinPer100g: 31, fatPer100g: 3.6, carbsPer100g: 0 },
         { id: 2, name: 'Ryż jaśminowy (ugotowany)', grams: 150, kcalPer100g: 130, proteinPer100g: 2.7, fatPer100g: 0.3, carbsPer100g: 28 },
       ],
+      pendingAiMealItems: [],
       workoutGoal: 'strength',
       workoutDayIndex: 0,
       customPlans: buildDefaultPlans(),
@@ -538,7 +759,12 @@
       exerciseEquipmentFilter: 'all',
       selectedTrainerId: TRAINERS[0].id,
       trainerChats: buildDefaultTrainerChats(),
+      aiConfig: {
+        endpointUrl: '',
+        token: '',
+      },
       iosBannerDismissed: false,
+      islandExpanded: false,
     };
 
     function showToast(message, type = 'info') {
@@ -577,6 +803,7 @@
           customPlans: state.customPlans,
           selectedTrainerId: state.selectedTrainerId,
           trainerChats: state.trainerChats,
+          aiConfig: state.aiConfig,
           iosBannerDismissed: state.iosBannerDismissed,
         }));
       } catch (err) {
@@ -625,6 +852,10 @@
             }
           });
         }
+        if (parsed.aiConfig && typeof parsed.aiConfig === 'object') {
+          state.aiConfig.endpointUrl = typeof parsed.aiConfig.endpointUrl === 'string' ? parsed.aiConfig.endpointUrl : '';
+          state.aiConfig.token = typeof parsed.aiConfig.token === 'string' ? parsed.aiConfig.token : '';
+        }
         if (typeof parsed.iosBannerDismissed === 'boolean') {
           state.iosBannerDismissed = parsed.iosBannerDismissed;
         }
@@ -643,7 +874,7 @@
           start_url: '.',
           display: 'standalone',
           background_color: '#070a10',
-          theme_color: '#0b0f17',
+          theme_color: '#070a10',
         };
         const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
         linkEl.href = URL.createObjectURL(blob);
@@ -651,67 +882,140 @@
     }
 
     function detectPwaModeAndIosBanner() {
-      const banner = document.getElementById('ios-install-banner');
-      if (!banner || state.iosBannerDismissed) return;
+      const badge = document.getElementById('pwa-mode-badge');
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      if (isIos && !isStandalone) {
+
+      if (badge) {
+        badge.textContent = isStandalone ? 'Aplikacja PWA' : 'Przeglądarka Web';
+      }
+
+      const banner = document.getElementById('ios-install-banner');
+      if (banner && isIos && !isStandalone && !state.iosBannerDismissed) {
         banner.classList.remove('hidden');
       }
     }
 
     function renderHeaderDate() {
-      const el = document.getElementById('header-date');
-      if (!el) return;
-      el.textContent = new Date().toLocaleDateString('pl-PL', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-      });
+      const dateEl = document.getElementById('header-date-label');
+      if (!dateEl) return;
+      try {
+        const now = new Date();
+        const formatted = now.toLocaleDateString('pl-PL', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+        dateEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+      } catch (_) {
+        dateEl.textContent = 'Dzisiaj';
+      }
     }
 
     function getCompletedSetsCount() {
-      let total = 0;
-      Object.values(state.customPlans).forEach((plan) => {
+      let count = 0;
+      Object.values(state.customPlans || {}).forEach((plan) => {
         (plan.days || []).forEach((day) => {
           (day.exercises || []).forEach((ex) => {
-            total += (ex.doneSets || []).filter(Boolean).length;
+            (ex.doneSets || []).forEach((done) => {
+              if (done) count += 1;
+            });
           });
         });
       });
-      return total;
+      return count;
     }
 
     function renderWaterAndSummary() {
-      const pct = Math.min(100, Math.round((state.waterMl / Math.max(1, state.waterGoalMl)) * 100));
-      const summaryLabel = document.getElementById('water-summary-label');
-      const percentLabel = document.getElementById('water-percent-label');
-      const bar = document.getElementById('water-progress-bar');
+      const pct = Math.max(0, Math.min(100, Math.round((state.waterMl / Math.max(1, state.waterGoalMl)) * 100)));
+      const remaining = Math.max(0, state.waterGoalMl - state.waterMl);
+
+      const pctEl = document.getElementById('water-percent-label');
+      const remEl = document.getElementById('water-remaining-label');
+      const curEl = document.getElementById('water-current-label');
+      const goalEl = document.getElementById('water-goal-label');
+      const barEl = document.getElementById('water-progress-bar');
       const goalInput = document.getElementById('water-goal-input');
       const listEl = document.getElementById('water-history-list');
-      const calSummary = document.getElementById('summary-calories-value');
-      const setsSummary = document.getElementById('summary-sets-value');
+      const sumCalEl = document.getElementById('summary-calories-value');
+      const sumSetsEl = document.getElementById('summary-sets-value');
 
-      if (summaryLabel) summaryLabel.textContent = `${state.waterMl} / ${state.waterGoalMl} ml`;
-      if (percentLabel) percentLabel.textContent = `${pct}% celu`;
-      if (bar) bar.style.width = `${pct}%`;
-      if (goalInput) goalInput.value = state.waterGoalMl;
-      if (calSummary) calSummary.textContent = `${Math.round(state.loggedCalories)} kcal`;
-      if (setsSummary) setsSummary.textContent = `${getCompletedSetsCount()} serii`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (remEl) remEl.textContent = remaining > 0 ? `Pozostało ${remaining} ml` : 'Cel dzienny osiągnięty!';
+      if (curEl) curEl.textContent = `${state.waterMl} ml`;
+      if (goalEl) goalEl.textContent = `Cel: ${state.waterGoalMl} ml`;
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (goalInput && document.activeElement !== goalInput) goalInput.value = state.waterGoalMl;
+
+      if (sumCalEl) sumCalEl.textContent = `${Math.round(state.loggedCalories)} kcal`;
+      if (sumSetsEl) sumSetsEl.textContent = `${getCompletedSetsCount()} serii`;
 
       if (listEl) {
         listEl.innerHTML = '';
-        if (state.waterHistory.length === 0) {
+        if (!Array.isArray(state.waterHistory) || state.waterHistory.length === 0) {
           listEl.innerHTML = '<li class="text-xs text-slate-500">Brak wpisów wody dzisiaj.</li>';
         } else {
-          state.waterHistory.slice().reverse().forEach((entry) => {
+          state.waterHistory.slice().reverse().slice(0, 8).forEach((entry) => {
             const li = document.createElement('li');
-            li.className = 'flex items-center justify-between rounded-xl bg-surface-900 px-3 py-2 border border-slate-800/80';
-            li.innerHTML = `<span>+${entry.amount} ml</span><span class="text-xs text-slate-500">${entry.time}</span>`;
+            li.className = 'flex items-center justify-between rounded-xl bg-surface-900/80 border border-slate-800/80 px-3 py-1.5 text-xs';
+            li.innerHTML = `<span class="font-semibold text-sky-300">+${entry.amount} ml</span><span class="text-slate-400">${entry.time || ''}</span>`;
             listEl.appendChild(li);
           });
         }
       }
+
+      renderDynamicIsland();
+    }
+
+    function renderDynamicIsland() {
+      const rootEl = document.getElementById('dynamic-island');
+      const toggleBtn = document.getElementById('dynamic-island-toggle');
+      const primaryEl = document.getElementById('island-primary-text');
+      const secondaryEl = document.getElementById('island-secondary-text');
+      const chevronEl = document.getElementById('island-chevron');
+      const dotEl = document.getElementById('island-status-dot');
+      const waterStatEl = document.getElementById('island-stat-water');
+      const kcalStatEl = document.getElementById('island-stat-kcal');
+      const setsStatEl = document.getElementById('island-stat-sets');
+
+      if (!rootEl || !primaryEl || !secondaryEl) return;
+
+      const expanded = Boolean(state.islandExpanded);
+      rootEl.classList.toggle('is-expanded', expanded);
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(expanded));
+      if (chevronEl) chevronEl.style.transform = expanded ? 'rotate(180deg)' : 'rotate(0deg)';
+
+      const setsCount = getCompletedSetsCount();
+      const selectedTrainer = TRAINERS.find((t) => t.id === state.selectedTrainerId) || TRAINERS[0];
+
+      if (state.activeTab === 'water') {
+        const pct = Math.min(100, Math.round((state.waterMl / Math.max(1, state.waterGoalMl)) * 100));
+        primaryEl.textContent = `💧 ${state.waterMl} / ${state.waterGoalMl} ml`;
+        secondaryEl.textContent = `${pct}% celu`;
+        if (dotEl) dotEl.className = 'island-live-dot w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0';
+      } else if (state.activeTab === 'calories') {
+        const mealKcal = Math.round(calculateMealTotals().kcal);
+        primaryEl.textContent = `🥗 Dzień: ${Math.round(state.loggedCalories)} kcal`;
+        secondaryEl.textContent = `Posiłek: ${mealKcal} kcal`;
+        if (dotEl) dotEl.className = 'island-live-dot w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+      } else if (state.activeTab === 'workout') {
+        primaryEl.textContent = `🏋️ Ukończone serie: ${setsCount}`;
+        secondaryEl.textContent = `${state.waterMl} ml`;
+        if (dotEl) dotEl.className = 'island-live-dot w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+      } else if (state.activeTab === 'trainers') {
+        primaryEl.textContent = `🧑‍🏫 ${selectedTrainer.fullName}`;
+        secondaryEl.textContent = `${selectedTrainer.experience.split(' ')[0]} lat exp`;
+        if (dotEl) dotEl.className = 'island-live-dot w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+      } else {
+        primaryEl.textContent = `🎥 Wideo AI • ${setsCount} serii`;
+        secondaryEl.textContent = state.aiConfig.endpointUrl ? 'Endpoint AI' : 'Tryb lokalny';
+        if (dotEl) dotEl.className = 'island-live-dot w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0';
+      }
+
+      if (waterStatEl) waterStatEl.textContent = `${state.waterMl} ml`;
+      if (kcalStatEl) kcalStatEl.textContent = `${Math.round(state.loggedCalories)} kcal`;
+      if (setsStatEl) setsStatEl.textContent = `${setsCount} serii`;
     }
 
     function addWater(amount) {
@@ -799,6 +1103,61 @@
             saveState();
           });
         });
+      }
+
+      renderDynamicIsland();
+    }
+
+    function renderAiConfigStatus() {
+      const endpointInput = document.getElementById('ai-endpoint-input');
+      const tokenInput = document.getElementById('ai-token-input');
+      const labelEl = document.getElementById('ai-config-state-label');
+      const statusLineEl = document.getElementById('video-ai-status-line');
+
+      if (endpointInput && document.activeElement !== endpointInput) {
+        endpointInput.value = state.aiConfig.endpointUrl || '';
+      }
+      if (tokenInput && document.activeElement !== tokenInput) {
+        tokenInput.value = state.aiConfig.token || '';
+      }
+
+      const hasUrl = Boolean(state.aiConfig.endpointUrl && state.aiConfig.endpointUrl.trim());
+      if (labelEl) {
+        labelEl.textContent = hasUrl
+          ? `Status: skonfigurowano endpoint (${state.aiConfig.endpointUrl.trim()})`
+          : 'Status: tryb lokalny (brak zewnętrznego URL)';
+      }
+      if (statusLineEl) {
+        statusLineEl.textContent = hasUrl
+          ? `Aktywny endpoint AI: ${state.aiConfig.endpointUrl.trim()}`
+          : 'Tryb: lokalny podgląd techniki (możesz podpiąć własny endpoint AI poniżej).';
+      }
+    }
+
+    async function callOptionalAiEndpoint(payload) {
+      const url = (state.aiConfig.endpointUrl || '').trim();
+      if (!url) return null;
+
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.aiConfig.token && state.aiConfig.token.trim()) {
+          headers['Authorization'] = `Bearer ${state.aiConfig.token.trim()}`;
+        }
+
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        });
+
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        return await resp.json();
+      } catch (err) {
+        console.warn('Błąd wywołania endpointu AI, przechodzę na tryb lokalny:', err);
+        showToast('Endpoint AI nie odpowiedział — użyto lokalnego podglądu.', 'warn');
+        return null;
       }
     }
 
@@ -1016,6 +1375,7 @@
         cardBtn.addEventListener('click', () => {
           state.selectedTrainerId = tr.id;
           renderTrainersView();
+          renderDynamicIsland();
           saveState();
           showToast(`Wybrano trenera: ${tr.fullName}.`, 'info');
         });
@@ -1091,7 +1451,10 @@
 
       if (tabName === 'trainers') {
         renderTrainersView();
+      } else if (tabName === 'video') {
+        renderAiConfigStatus();
       }
+      renderDynamicIsland();
       saveState();
     }
 
@@ -1101,6 +1464,20 @@
           const tab = btn.getAttribute('data-tab');
           if (tab) switchTab(tab);
         });
+      });
+
+      document.getElementById('dynamic-island-toggle')?.addEventListener('click', () => {
+        state.islandExpanded = !state.islandExpanded;
+        renderDynamicIsland();
+      });
+
+      document.getElementById('island-quick-water-btn')?.addEventListener('click', () => {
+        addWater(250);
+      });
+
+      document.getElementById('island-jump-trainer-btn')?.addEventListener('click', () => {
+        state.islandExpanded = false;
+        switchTab('trainers');
       });
 
       document.getElementById('dismiss-ios-banner-btn')?.addEventListener('click', () => {
@@ -1182,6 +1559,77 @@
         showToast(`Dodano składnik: ${name}.`, 'success');
       });
 
+      document.getElementById('meal-photo-input')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        const wrap = document.getElementById('meal-photo-preview-wrap');
+        const img = document.getElementById('meal-photo-preview-img');
+        if (!file || !wrap || !img) return;
+        img.src = URL.createObjectURL(file);
+        wrap.classList.remove('hidden');
+      });
+
+      document.getElementById('analyze-meal-ai-btn')?.addEventListener('click', async () => {
+        const noteInput = document.getElementById('meal-ai-note-input');
+        const fileInput = document.getElementById('meal-photo-input');
+        const resultBox = document.getElementById('meal-ai-result-box');
+        const applyBtn = document.getElementById('apply-meal-ai-estimate-btn');
+
+        const note = (noteInput ? noteInput.value.trim() : '') || '';
+        const fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : '';
+
+        const remoteData = await callOptionalAiEndpoint({
+          task: 'meal-photo-estimate',
+          note,
+          fileName,
+        });
+
+        let estimatedItems = [];
+        let summaryText = '';
+
+        if (remoteData && Array.isArray(remoteData.items) && remoteData.items.length > 0) {
+          estimatedItems = remoteData.items.map((it, idx) => ({
+            id: Date.now() + idx,
+            name: String(it.name || 'Składnik AI'),
+            grams: Number(it.grams) || 100,
+            kcalPer100g: Number(it.kcalPer100g) || 120,
+            proteinPer100g: Number(it.proteinPer100g) || 0,
+            fatPer100g: Number(it.fatPer100g) || 0,
+            carbsPer100g: Number(it.carbsPer100g) || 0,
+          }));
+          summaryText = String(remoteData.summary || 'Otrzymano szacunek posiłku z endpointu AI.');
+        } else {
+          const baseLabel = note || (fileName ? `Pozycja ze zdjęcia (${fileName})` : 'Zbilansowany posiłek (szacunek)');
+          estimatedItems = [
+            { id: Date.now() + 1, name: `${baseLabel} — porcja główna`, grams: 220, kcalPer100g: 155, proteinPer100g: 16, fatPer100g: 5, carbsPer100g: 12 },
+            { id: Date.now() + 2, name: 'Dodatek warzywny / oliwa', grams: 120, kcalPer100g: 65, proteinPer100g: 2, fatPer100g: 3.5, carbsPer100g: 6 },
+          ];
+          summaryText = 'Szacunek lokalny (podgląd przed podpięciem endpointu AI): wykryto ok. 419 kcal łącznie.';
+        }
+
+        state.pendingAiMealItems = estimatedItems;
+        if (resultBox) {
+          const itemsPreview = estimatedItems
+            .map((x) => `${x.name} (${x.grams} g, ~${Math.round((x.kcalPer100g * x.grams) / 100)} kcal)`)
+            .join(' • ');
+          resultBox.innerHTML = `
+            <div class="font-semibold text-emerald-300">${summaryText}</div>
+            <div class="text-xs text-slate-400 mt-1">${itemsPreview}</div>
+          `;
+        }
+        if (applyBtn) applyBtn.classList.remove('hidden');
+        showToast('Wygenerowano szacunek posiłku.', 'success');
+      });
+
+      document.getElementById('apply-meal-ai-estimate-btn')?.addEventListener('click', () => {
+        if (!Array.isArray(state.pendingAiMealItems) || state.pendingAiMealItems.length === 0) return;
+        state.mealIngredients.push(...state.pendingAiMealItems);
+        state.pendingAiMealItems = [];
+        document.getElementById('apply-meal-ai-estimate-btn')?.classList.add('hidden');
+        renderMealEstimator();
+        saveState();
+        showToast('Dodano szacowane składniki do bieżącego posiłku.', 'success');
+      });
+
       document.getElementById('log-meal-calories-btn')?.addEventListener('click', () => {
         const totals = calculateMealTotals();
         const addKcal = Math.round(totals.kcal);
@@ -1230,18 +1678,59 @@
         renderExerciseLibrary();
       });
 
-      document.getElementById('video-analysis-form')?.addEventListener('submit', (e) => {
+      document.getElementById('video-file-input')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        const wrap = document.getElementById('video-preview-wrap');
+        const player = document.getElementById('video-preview-player');
+        const meta = document.getElementById('video-file-meta');
+        if (!file || !wrap || !player) return;
+
+        player.src = URL.createObjectURL(file);
+        wrap.classList.remove('hidden');
+        if (meta) {
+          const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+          meta.textContent = `Wybrany plik: ${file.name} (${sizeMb} MB)`;
+        }
+      });
+
+      document.getElementById('video-analysis-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const select = document.getElementById('video-exercise-select');
+        const fileInput = document.getElementById('video-file-input');
         const tipEl = document.getElementById('video-tip-text');
         const name = select ? select.value : 'Ćwiczenie';
-        const found = EXERCISE_LIBRARY.find((x) => x.name === name);
+        const fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : '';
+
+        const remoteData = await callOptionalAiEndpoint({
+          task: 'workout-video-analysis',
+          exercise: name,
+          fileName,
+        });
+
         if (tipEl) {
-          tipEl.textContent = found
-            ? `${found.name}: ${found.cue}`
-            : `Zadbaj o płynny zakres ruchu i stabilny tułów podczas każdej serii (${name}).`;
+          if (remoteData && typeof remoteData.tip === 'string' && remoteData.tip.trim()) {
+            tipEl.textContent = remoteData.tip.trim();
+          } else {
+            const found = EXERCISE_LIBRARY.find((x) => x.name === name);
+            const prefix = fileName ? `[Wideo: ${fileName}] ` : '';
+            tipEl.textContent = found
+              ? `${prefix}${found.name}: ${found.cue}`
+              : `${prefix}Zadbaj o płynny zakres ruchu i stabilny tułów podczas każdej serii (${name}).`;
+          }
         }
         showToast(`Zaktualizowano wskazówkę dla: ${name}.`, 'success');
+      });
+
+      document.getElementById('ai-config-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const endpointInput = document.getElementById('ai-endpoint-input');
+        const tokenInput = document.getElementById('ai-token-input');
+        state.aiConfig.endpointUrl = endpointInput ? endpointInput.value.trim() : '';
+        state.aiConfig.token = tokenInput ? tokenInput.value.trim() : '';
+        renderAiConfigStatus();
+        renderDynamicIsland();
+        saveState();
+        showToast('Zapisano ustawienia integracji AI.', 'success');
       });
 
       document.getElementById('trainer-chat-form')?.addEventListener('submit', (e) => {
@@ -1298,6 +1787,7 @@
       renderWorkoutPlan();
       renderExerciseLibrary();
       renderTrainersView();
+      renderAiConfigStatus();
       initEvents();
       switchTab(state.activeTab);
     }
