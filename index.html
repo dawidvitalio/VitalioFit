@@ -1700,34 +1700,35 @@
     }
 
     function renderSportsSidebarList() {
-      const container = document.getElementById('sports-accordion-list');
-      if (!container) return;
-      const todayKey = getCurrentWeekdayKey();
-      const todaySportId = state.weeklySchedule[todayKey];
+      const listEl = document.getElementById('sports-accordion-list');
+      if (!listEl) return;
 
-      container.innerHTML = SPORTS_CATALOG.map((sport) => {
-        const isSelected = state.activeTab === 'sport' && state.selectedSportId === sport.id;
-        const isTodaySport = todaySportId === sport.id;
+      const todayKey = getCurrentWeekdayKey();
+      const todaySportId = state.weeklySchedule?.[todayKey];
+
+      listEl.innerHTML = SPORTS_CATALOG.map((sport) => {
+        const isCurrent = state.activeTab === 'sport' && state.selectedSportId === sport.id;
+        const isToday = todaySportId === sport.id;
         return `
           <button
             type="button"
             data-sport-id="${sport.id}"
             class="sidebar-sport-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-medium transition ${
-              isSelected
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold'
+              isCurrent
+                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
                 : 'text-slate-300 hover:bg-slate-800/80 hover:text-white border border-transparent'
             }"
           >
-            <span class="flex items-center gap-2 truncate">
+            <span class="flex items-center gap-2 min-w-0">
               <span>${sport.icon}</span>
               <span class="truncate">${escapeHtml(sport.name)}</span>
             </span>
-            ${isTodaySport ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">Dziś</span>' : ''}
+            ${isToday ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">Dziś</span>' : ''}
           </button>
         `;
       }).join('');
 
-      container.querySelectorAll('.sidebar-sport-btn').forEach((btn) => {
+      listEl.querySelectorAll('.sidebar-sport-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const sportId = btn.getAttribute('data-sport-id');
           if (!sportId) return;
@@ -1845,30 +1846,29 @@
                 />
               </div>
             </div>
-      document.getElementById('spotify-toggle-config-btn')?.addEventListener('click', () => {
-        state.spotifyConfigCollapsed = !state.spotifyConfigCollapsed;
-        saveState();
-        renderSpotifySidebar();
-      });
+            <button
+              type="button"
+              data-plan-day-del="${idx}"
+              class="plan-day-del self-end sm:self-center px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-xs text-slate-400 hover:text-rose-300 border border-slate-800 transition shrink-0"
+            >
+              Usuń
+            </button>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-slate-500">Brak ćwiczeń na ten dzień — dodaj pierwsze ćwiczenie poniżej.</p>';
 
-      document.getElementById('spotify-save-config-btn')?.addEventListener('click', () => {
-        const cidInput = document.getElementById('spotify-client-id-input');
-        const redInput = document.getElementById('spotify-redirect-uri-input');
-        const cleanClientId = (cidInput?.value || '').trim();
-        state.spotifyClientId = cleanClientId;
-        state.spotifyRedirectUri = (redInput?.value || '').trim() || getDefaultSpotifyRedirectUri();
-        if (cleanClientId) {
-          state.spotifyConfigCollapsed = true;
-        }
-        saveState();
-        renderSpotifySidebar();
-        showToast(
-          cleanClientId
-            ? 'Zapisano Client ID i zwinięto ustawienia.'
-            : 'Zapisano ustawienia Spotify PKCE.',
-          'success'
-        );
-      });
+      listEl.querySelectorAll('.plan-day-check').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const idx = Number(cb.getAttribute('data-plan-day-check'));
+          if (!Number.isNaN(idx) && items[idx]) {
+            items[idx].done = cb.checked;
+            saveState();
+            renderPlanDayEditor();
+            if (state.activeTab === 'sport' && state.selectedSportId === assignedSportId && state.selectedSportDayKey === dayKey) {
+              renderSportView();
+            }
+          }
+        });
       });
 
       listEl.querySelectorAll('.plan-day-edit-title').forEach((inp) => {
@@ -1916,6 +1916,8 @@
           }
         });
       });
+
+      renderGymVideoDatabase(assignedSportId, dayKey);
     }
 
     function renderWeeklySchedule() {
@@ -2015,134 +2017,6 @@
       });
 
       renderPlanDayEditor();
-    }
-
-    function renderPlanDayEditor() {
-      const dayKey = WEEKDAYS.some((d) => d.key === state.selectedSportDayKey)
-        ? state.selectedSportDayKey
-        : getCurrentWeekdayKey();
-      const dayObj = WEEKDAYS.find((d) => d.key === dayKey) || WEEKDAYS[0];
-      const assignedSportId = state.weeklySchedule[dayKey] || state.selectedSportId || 'gym';
-      const sport = getSportById(assignedSportId);
-
-      const titleEl = document.getElementById('plan-day-editor-title');
-      const subEl = document.getElementById('plan-day-editor-subtitle');
-      const daySelect = document.getElementById('plan-editor-day-select');
-      const listEl = document.getElementById('plan-day-exercises-list');
-
-      if (titleEl) titleEl.textContent = `${sport.icon} ${sport.name} — ${dayObj.label}`;
-      if (subEl) subEl.textContent = `Edytuj ćwiczenia przypisane do dnia: ${dayObj.label}. Gotowy plan zobaczysz w widoku sportu.`;
-
-      if (daySelect) {
-        daySelect.innerHTML = WEEKDAYS.map((d) => `<option value="${d.key}" ${d.key === dayKey ? 'selected' : ''}>${d.label}</option>`).join('');
-      }
-
-      if (!state.sportDayPlans[assignedSportId]) state.sportDayPlans[assignedSportId] = {};
-      if (!Array.isArray(state.sportDayPlans[assignedSportId][dayKey])) state.sportDayPlans[assignedSportId][dayKey] = [];
-      const items = state.sportDayPlans[assignedSportId][dayKey];
-
-      if (listEl) {
-        listEl.innerHTML = items.length
-          ? items.map((item, idx) => `
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-950/85 border ${item.done ? 'border-emerald-500/40 bg-emerald-950/15' : 'border-slate-800'}">
-              <div class="flex items-start gap-2.5 flex-1 min-w-0">
-                <input
-                  type="checkbox"
-                  data-plan-day-check="${idx}"
-                  ${item.done ? 'checked' : ''}
-                  class="plan-day-check mt-1 w-4 h-4 accent-emerald-400 rounded cursor-pointer shrink-0"
-                />
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 min-w-0">
-                  <input
-                    type="text"
-                    data-plan-day-edit-title="${idx}"
-                    value="${escapeHtml(item.title)}"
-                    aria-label="Nazwa ćwiczenia"
-                    class="plan-day-edit-title px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold ${item.done ? 'line-through text-slate-400' : 'text-white'}"
-                  />
-                  <input
-                    type="text"
-                    data-plan-day-edit-target="${idx}"
-                    value="${escapeHtml(item.target || '')}"
-                    placeholder="Serie / powtórzenia / czas"
-                    aria-label="Serie lub czas"
-                    class="plan-day-edit-target px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-cyan-300"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                data-plan-day-del="${idx}"
-                class="plan-day-del self-end sm:self-center px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-xs text-slate-400 hover:text-rose-300 border border-slate-800 transition shrink-0"
-              >
-                Usuń
-              </button>
-            </div>
-          `).join('')
-          : '<p class="text-xs text-slate-500">Brak ćwiczeń na ten dzień — dodaj pierwsze ćwiczenie poniżej.</p>';
-
-        listEl.querySelectorAll('.plan-day-check').forEach((cb) => {
-          cb.addEventListener('change', () => {
-            const idx = Number(cb.getAttribute('data-plan-day-check'));
-            if (!Number.isNaN(idx) && items[idx]) {
-              items[idx].done = cb.checked;
-              saveState();
-              renderPlanDayEditor();
-              if (state.activeTab === 'sport' && state.selectedSportId === assignedSportId && state.selectedSportDayKey === dayKey) {
-                renderSportView();
-              }
-            }
-          });
-        });
-
-        listEl.querySelectorAll('.plan-day-edit-title').forEach((inp) => {
-          inp.addEventListener('change', () => {
-            const idx = Number(inp.getAttribute('data-plan-day-edit-title'));
-            const val = inp.value.trim();
-            if (!Number.isNaN(idx) && items[idx] && val) {
-              items[idx].title = val;
-              saveState();
-              renderWeeklySchedule();
-              if (state.activeTab === 'sport' && state.selectedSportId === assignedSportId && state.selectedSportDayKey === dayKey) {
-                renderSportView();
-              }
-              showToast('Zapisano nazwę ćwiczenia.', 'success');
-            }
-          });
-        });
-
-        listEl.querySelectorAll('.plan-day-edit-target').forEach((inp) => {
-          inp.addEventListener('change', () => {
-            const idx = Number(inp.getAttribute('data-plan-day-edit-target'));
-            if (!Number.isNaN(idx) && items[idx]) {
-              items[idx].target = inp.value.trim();
-              saveState();
-              if (state.activeTab === 'sport' && state.selectedSportId === assignedSportId && state.selectedSportDayKey === dayKey) {
-                renderSportView();
-              }
-              showToast('Zapisano serie / cel ćwiczenia.', 'success');
-            }
-          });
-        });
-
-        listEl.querySelectorAll('.plan-day-del').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const idx = Number(btn.getAttribute('data-plan-day-del'));
-            if (!Number.isNaN(idx) && items[idx]) {
-              items.splice(idx, 1);
-              saveState();
-              renderPlanDayEditor();
-              renderWeeklySchedule();
-              if (state.activeTab === 'sport' && state.selectedSportId === assignedSportId && state.selectedSportDayKey === dayKey) {
-                renderSportView();
-              }
-              showToast('Usunięto ćwiczenie z dnia.', 'info');
-            }
-          });
-        });
-      }
-
-      renderGymVideoDatabase(assignedSportId, dayKey);
     }
 
     function formatStopwatchMs(ms) {
