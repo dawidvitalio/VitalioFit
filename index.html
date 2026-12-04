@@ -221,16 +221,25 @@
         <!-- Logowanie do Spotify (PKCE) oraz konfiguracja Client ID -->
         <div class="pt-2 border-t border-emerald-800/40 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span id="spotify-account-status" class="text-[10px] text-slate-300">Konto Spotify: niepołączone</span>
-            <button
-              id="spotify-login-btn"
-              type="button"
-              class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-[10px] font-bold text-emerald-200 transition"
-            >
-              Zaloguj Spotify
-            </button>
+            <span id="spotify-account-status" class="text-[10px] text-slate-300 truncate">Konto Spotify: niepołączone</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                id="spotify-toggle-config-btn"
+                type="button"
+                class="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-medium text-slate-300 transition"
+              >
+                Ustawienia
+              </button>
+              <button
+                id="spotify-login-btn"
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-[10px] font-bold text-emerald-200 transition"
+              >
+                Zaloguj Spotify
+              </button>
+            </div>
           </div>
-          <div class="space-y-1.5">
+          <div id="spotify-config-panel" class="space-y-1.5">
             <input
               id="spotify-client-id-input"
               type="text"
@@ -1012,6 +1021,7 @@
       spotifyMixIndex: 0,
       spotifyClientId: '',
       spotifyRedirectUri: '',
+      spotifyConfigCollapsed: false,
       spotifyAccessToken: '',
       spotifyRefreshToken: '',
       spotifyTokenExpiresAt: 0,
@@ -1107,6 +1117,7 @@
           client_id: clientId,
           response_type: 'code',
           redirect_uri: redirectUri,
+          show_dialog: 'true',
           code_challenge_method: 'S256',
           code_challenge: challenge,
           scope: 'user-read-playback-state user-modify-playback-state user-read-currently-playing',
@@ -1382,6 +1393,7 @@
         if (typeof parsed.spotifyMixIndex === 'number') state.spotifyMixIndex = parsed.spotifyMixIndex;
         if (typeof parsed.spotifyClientId === 'string') state.spotifyClientId = parsed.spotifyClientId;
         if (typeof parsed.spotifyRedirectUri === 'string') state.spotifyRedirectUri = parsed.spotifyRedirectUri;
+        if (typeof parsed.spotifyConfigCollapsed === 'boolean') state.spotifyConfigCollapsed = parsed.spotifyConfigCollapsed;
         if (typeof parsed.spotifyAccessToken === 'string') state.spotifyAccessToken = parsed.spotifyAccessToken;
         if (typeof parsed.spotifyRefreshToken === 'string') state.spotifyRefreshToken = parsed.spotifyRefreshToken;
         if (typeof parsed.spotifyTokenExpiresAt === 'number') state.spotifyTokenExpiresAt = parsed.spotifyTokenExpiresAt;
@@ -1735,6 +1747,8 @@
       const loginBtn = document.getElementById('spotify-login-btn');
       const clientIdInput = document.getElementById('spotify-client-id-input');
       const redirectInput = document.getElementById('spotify-redirect-uri-input');
+      const configPanel = document.getElementById('spotify-config-panel');
+      const toggleConfigBtn = document.getElementById('spotify-toggle-config-btn');
 
       if (titleEl) titleEl.textContent = mix.title;
       if (linkEl) linkEl.href = mix.url;
@@ -1746,6 +1760,14 @@
       }
       if (playBtn) {
         playBtn.textContent = state.spotifyPlaying ? '⏸ Pauza' : '▶ Odtwórz';
+      }
+
+      const shouldCollapseConfig = Boolean(state.spotifyConfigCollapsed) || (!configPanel?.classList.contains('hidden') && Boolean(state.spotifyClientId) && false);
+      if (configPanel) {
+        configPanel.classList.toggle('hidden', Boolean(state.spotifyConfigCollapsed));
+      }
+      if (toggleConfigBtn) {
+        toggleConfigBtn.textContent = state.spotifyConfigCollapsed ? 'Ustawienia' : 'Zwiń';
       }
 
       const isConnected = Boolean(state.spotifyAccessToken || state.spotifyRefreshToken);
@@ -1823,29 +1845,30 @@
                 />
               </div>
             </div>
-            <button
-              type="button"
-              data-plan-day-del="${idx}"
-              class="plan-day-del self-end sm:self-center px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-xs text-slate-400 hover:text-rose-300 border border-slate-800 transition shrink-0"
-            >
-              Usuń
-            </button>
-          </div>
-        `).join('')
-        : '<p class="text-xs text-slate-500">Brak ćwiczeń na ten dzień — dodaj pierwsze ćwiczenie poniżej.</p>';
+      document.getElementById('spotify-toggle-config-btn')?.addEventListener('click', () => {
+        state.spotifyConfigCollapsed = !state.spotifyConfigCollapsed;
+        saveState();
+        renderSpotifySidebar();
+      });
 
-      listEl.querySelectorAll('.plan-day-check').forEach((cb) => {
-        cb.addEventListener('change', () => {
-          const idx = Number(cb.getAttribute('data-plan-day-check'));
-          if (!Number.isNaN(idx) && items[idx]) {
-            items[idx].done = cb.checked;
-            saveState();
-            renderPlanDayEditor();
-            if (state.activeTab === 'sport' && state.selectedSportId === assignedSportId && state.selectedSportDayKey === dayKey) {
-              renderSportView();
-            }
-          }
-        });
+      document.getElementById('spotify-save-config-btn')?.addEventListener('click', () => {
+        const cidInput = document.getElementById('spotify-client-id-input');
+        const redInput = document.getElementById('spotify-redirect-uri-input');
+        const cleanClientId = (cidInput?.value || '').trim();
+        state.spotifyClientId = cleanClientId;
+        state.spotifyRedirectUri = (redInput?.value || '').trim() || getDefaultSpotifyRedirectUri();
+        if (cleanClientId) {
+          state.spotifyConfigCollapsed = true;
+        }
+        saveState();
+        renderSpotifySidebar();
+        showToast(
+          cleanClientId
+            ? 'Zapisano Client ID i zwinięto ustawienia.'
+            : 'Zapisano ustawienia Spotify PKCE.',
+          'success'
+        );
+      });
       });
 
       listEl.querySelectorAll('.plan-day-edit-title').forEach((inp) => {
