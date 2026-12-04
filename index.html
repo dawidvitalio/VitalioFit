@@ -265,7 +265,7 @@
         </div>
 
         <p class="text-[10px] leading-snug text-slate-400">
-          Uwaga: na iPhone / iOS przeglądarka nie może zdalnie sterować zewnętrzną aplikacją Spotify bez oficjalnego Spotify Web Playback SDK z logowaniem konta; tutaj sterujesz lokalnym odtwarzaczem/Media Session oraz możesz szybko przejść do Spotify.
+          Sterowanie zdalne działa po zalogowaniu na konto Spotify Premium przy włączonej aplikacji Spotify na urządzeniu (na iPhone w przeglądarce nadal obowiązują ograniczenia iOS).
         </p>
       </div>
 
@@ -686,7 +686,10 @@
   </nav>
 
   <script>
+    // Klucz zapisu stanu aplikacji w localStorage
     const STORAGE_KEY = 'infinityapp_state_v2';
+    // Klucz tymczasowy w sessionStorage do weryfikacji PKCE OAuth
+    const SPOTIFY_PKCE_VERIFIER_KEY = 'infinityapp_spotify_pkce_verifier_v1';
 
     const WEEKDAYS = [
       { key: 'mon', label: 'Poniedziałek' },
@@ -845,6 +848,7 @@
       { id: 60, name: 'Spięcia brzucha leżąc (Crunch)', muscle: 'Brzuch', equipment: 'Masa ciała', videoCue: 'Uniesienie łopatek z kontrolą szyi, wydech w spięciu' },
     ];
 
+    // Bezpieczne kodowanie HTML przed wstrzykiwaniem do szablonów
     function escapeHtml(text) {
       return String(text ?? '')
         .replace(/&/g, '&amp;')
@@ -854,6 +858,7 @@
         .replace(/'/g, '&#39;');
     }
 
+    // Klucz lokalnej daty w formacie YYYY-MM-DD
     function getLocalDateKey(dateObj = new Date()) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -1008,6 +1013,7 @@
       ];
     }
 
+    // Główny stan aplikacji
     const state = {
       activeTab: 'water',
       selectedSportId: 'gym',
@@ -1019,6 +1025,7 @@
       gymDbMuscle: 'all',
       spotifyPlaying: false,
       spotifyMixIndex: 0,
+      spotifyCurrentTrack: '',
       spotifyClientId: '',
       spotifyRedirectUri: '',
       spotifyConfigCollapsed: false,
@@ -1051,7 +1058,6 @@
     let audioCtx = null;
     let ambientGain = null;
     let ambientOsc = null;
-    const SPOTIFY_PKCE_VERIFIER_KEY = 'infinityapp_spotify_pkce_verifier_v1';
 
     function getDefaultSpotifyRedirectUri() {
       try {
@@ -1130,13 +1136,34 @@
       }
     }
 
+    // Czyści lokalne tokeny i sesję powiązanego konta Spotify
+    function disconnectSpotifyAccount() {
+      state.spotifyAccessToken = '';
+      state.spotifyRefreshToken = '';
+      state.spotifyTokenExpiresAt = 0;
+      state.spotifyUserName = '';
+      state.spotifyCurrentTrack = '';
+      state.spotifyPlaying = false;
+      try {
+        sessionStorage.removeItem(SPOTIFY_PKCE_VERIFIER_KEY);
+      } catch (_) {}
+      saveState();
+      renderSpotifySidebar();
+      showToast('Wylogowano z konta Spotify.', 'info');
+    }
+
     async function fetchSpotifyProfile(accessToken) {
-      const res = await fetch('https://api.spotify.com/v1/me', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (!res.ok) return '';
-      const data = await res.json();
-      return data.display_name || data.id || 'Konto Spotify';
+      try {
+        const res = await fetch('https://api.spotify.com/v1/me', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!res.ok) return '';
+        const data = await res.json();
+        return data.display_name || data.id || 'Konto Spotify';
+      } catch (err) {
+        console.warn('Nie udało się pobrać profilu Spotify:', err);
+        return '';
+      }
     }
 
     async function refreshSpotifyAccessTokenIfNeeded() {
@@ -1241,9 +1268,13 @@
       }
     }
 
+    // Wysyła komendę play/pause/next/prev do Spotify Web API z obsługą aktywacji urządzenia
     async function sendSpotifyWebApiCommand(command) {
       const token = await refreshSpotifyAccessTokenIfNeeded();
-      if (!token) return false;
+      if (!token) {
+        showToast('Zaloguj się ponownie na konto Spotify Premium.', 'warn');
+        return false;
+      }
 
       let endpoint = '';
       let method = 'POST';
@@ -1262,45 +1293,138 @@
       }
       if (!endpoint) return false;
 
-      try {
-        const res = await fetch(endpoint, {
+      const executeRequest = async (targetDeviceId = '') => {
+        const url = targetDeviceId
+          ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}device_id=${encodeURIComponent(targetDeviceId)}`
+          : endpoint;
+        return fetch(url, {
           method,
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (res.status === 204 || res.ok) return true;
+      };
+
+      const ensureActiveDevice = async () => {
+        try {
+          const devRes = await fetch('https://api.spotify.com/v1/me/player/devices', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!devRes.ok) return '';
+          const devData = await devRes.json();
+          const devices = Array.isArray(devData?.devices) ? devData.devices : [];
+          if (!devices.length) return '';
+
+          const activeDevice = devices.find((d) => d.is_active) || devices[0];
+          if (!activeDevice?.id) return '';
+
+          if (!activeDevice.is_active) {
+            await fetch('https://api.spotify.com/v1/me/player', {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ device_ids: [activeDevice.id], play: command === 'play' }),
+            });
+          }
+          return activeDevice.id;
+        } catch (devErr) {
+          console.warn('Błąd pobierania urządzeń Spotify:', devErr);
+          return '';
+        }
+      };
+
+      try {
+        let res = await executeRequest('');
+
         if (res.status === 404) {
-          showToast('Brak aktywnego urządzenia Spotify — otwórz Spotify na urządzeniu.', 'warn');
+          const fallbackDeviceId = await ensureActiveDevice();
+          if (fallbackDeviceId) {
+            res = await executeRequest(fallbackDeviceId);
+          }
+        }
+
+        if (res.status === 204 || res.ok) {
+          setTimeout(() => {
+            syncSpotifyPlayerState(token);
+          }, 350);
+          return true;
+        }
+
+        let errDetail = '';
+        try {
+          const errJson = await res.json();
+          errDetail = errJson?.error?.message || '';
+        } catch (_) {}
+
+        if (res.status === 404) {
+          showToast(
+            errDetail || 'Brak aktywnego urządzenia Spotify — włącz aplikację Spotify na telefonie lub komputerze.',
+            'warn'
+          );
         } else if (res.status === 403) {
-          showToast('Sterowanie API Spotify wymaga zwykle konta Spotify Premium.', 'warn');
+          showToast(
+            errDetail || 'Spotify odrzuciło komendę (403) — sprawdź, czy konto ma aktywne Premium i uprawnienia w Dashboardzie.',
+            'warn'
+          );
+        } else if (res.status === 401) {
+          showToast('Sesja Spotify wygasła lub brakuje zakresów (scopes) — wyloguj i zaloguj ponownie.', 'warn');
+        } else {
+          showToast(errDetail || `Błąd sterowania Spotify (kod ${res.status}).`, 'warn');
         }
       } catch (err) {
         console.warn('Błąd wywołania Spotify Web API:', err);
+        showToast('Błąd sieci podczas wysyłania komendy do Spotify.', 'warn');
       }
       return false;
     }
 
-    function disconnectSpotifyAccount() {
-      state.spotifyAccessToken = '';
-      state.spotifyRefreshToken = '';
-      state.spotifyTokenExpiresAt = 0;
-      state.spotifyUserName = '';
-      saveState();
-      renderSpotifySidebar();
-      showToast('Rozłączono konto Spotify.', 'info');
+    // Pobiera aktualny stan odtwarzania oraz tytuł bieżącego utworu
+    async function syncSpotifyPlayerState(existingToken = '') {
+      try {
+        const token = existingToken || (await refreshSpotifyAccessTokenIfNeeded());
+        if (!token) return;
+
+        const res = await fetch('https://api.spotify.com/v1/me/player', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.status === 204 || !res.ok) return;
+
+        const data = await res.json();
+        if (!data || typeof data !== 'object') return;
+
+        if (typeof data.is_playing === 'boolean') {
+          state.spotifyPlaying = data.is_playing;
+        }
+        const trackName = data.item?.name || '';
+        const artistName = Array.isArray(data.item?.artists)
+          ? data.item.artists.map((a) => a.name).filter(Boolean).join(', ')
+          : '';
+        if (trackName) {
+          state.spotifyCurrentTrack = artistName ? `${artistName} — ${trackName}` : trackName;
+        }
+        saveState();
+        renderSpotifySidebar();
+      } catch (err) {
+        console.warn('Nie udało się pobrać stanu odtwarzacza Spotify:', err);
+      }
     }
 
     function syncMediaSession() {
+      if (!('mediaSession' in navigator)) return;
       try {
-        if (!('mediaSession' in navigator)) return;
         const mix = SPOTIFY_MIXES[state.spotifyMixIndex] || SPOTIFY_MIXES[0];
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: mix.title,
-          artist: 'InfinityApp • Muzyka treningowa',
-          album: 'InfinityApp',
-        });
+        const isConnected = Boolean(state.spotifyAccessToken || state.spotifyRefreshToken);
+        const titleText = isConnected && state.spotifyCurrentTrack ? state.spotifyCurrentTrack : mix.title;
+        if (typeof MediaMetadata !== 'undefined') {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: titleText,
+            artist: 'InfinityApp',
+            album: 'Spotify & Trening',
+          });
+        }
         navigator.mediaSession.playbackState = state.spotifyPlaying ? 'playing' : 'paused';
       } catch (err) {
-        console.warn('MediaSession niedostępne:', err);
+        console.warn('Błąd synchronizacji MediaSession:', err);
       }
     }
 
@@ -1391,6 +1515,7 @@
         if (typeof parsed.gymDbMuscle === 'string') state.gymDbMuscle = parsed.gymDbMuscle;
         if (typeof parsed.spotifyPlaying === 'boolean') state.spotifyPlaying = parsed.spotifyPlaying;
         if (typeof parsed.spotifyMixIndex === 'number') state.spotifyMixIndex = parsed.spotifyMixIndex;
+        if (typeof parsed.spotifyCurrentTrack === 'string') state.spotifyCurrentTrack = parsed.spotifyCurrentTrack;
         if (typeof parsed.spotifyClientId === 'string') state.spotifyClientId = parsed.spotifyClientId;
         if (typeof parsed.spotifyRedirectUri === 'string') state.spotifyRedirectUri = parsed.spotifyRedirectUri;
         if (typeof parsed.spotifyConfigCollapsed === 'boolean') state.spotifyConfigCollapsed = parsed.spotifyConfigCollapsed;
@@ -1751,7 +1876,10 @@
       const configPanel = document.getElementById('spotify-config-panel');
       const toggleConfigBtn = document.getElementById('spotify-toggle-config-btn');
 
-      if (titleEl) titleEl.textContent = mix.title;
+      const isConnected = Boolean(state.spotifyAccessToken || state.spotifyRefreshToken);
+      const displayedTitle = isConnected && state.spotifyCurrentTrack ? state.spotifyCurrentTrack : mix.title;
+
+      if (titleEl) titleEl.textContent = displayedTitle;
       if (linkEl) linkEl.href = mix.url;
       if (pillEl) {
         pillEl.textContent = state.spotifyPlaying ? 'Gra' : 'Pauza';
@@ -1763,7 +1891,6 @@
         playBtn.textContent = state.spotifyPlaying ? '⏸ Pauza' : '▶ Odtwórz';
       }
 
-      const shouldCollapseConfig = Boolean(state.spotifyConfigCollapsed) || (!configPanel?.classList.contains('hidden') && Boolean(state.spotifyClientId) && false);
       if (configPanel) {
         configPanel.classList.toggle('hidden', Boolean(state.spotifyConfigCollapsed));
       }
@@ -1771,7 +1898,6 @@
         toggleConfigBtn.textContent = state.spotifyConfigCollapsed ? 'Ustawienia' : 'Zwiń';
       }
 
-      const isConnected = Boolean(state.spotifyAccessToken || state.spotifyRefreshToken);
       if (statusEl) {
         statusEl.textContent = isConnected
           ? `Konto Spotify: ${state.spotifyUserName || 'połączone'}`
@@ -2436,11 +2562,20 @@
         renderSpotifySidebar();
       });
 
+      document.getElementById('spotify-toggle-config-btn')?.addEventListener('click', () => {
+        state.spotifyConfigCollapsed = !state.spotifyConfigCollapsed;
+        saveState();
+        renderSpotifySidebar();
+      });
+
       document.getElementById('spotify-save-config-btn')?.addEventListener('click', () => {
         const cidInput = document.getElementById('spotify-client-id-input');
         const redInput = document.getElementById('spotify-redirect-uri-input');
         state.spotifyClientId = (cidInput?.value || '').trim();
         state.spotifyRedirectUri = (redInput?.value || '').trim() || getDefaultSpotifyRedirectUri();
+        if (state.spotifyClientId) {
+          state.spotifyConfigCollapsed = true;
+        }
         saveState();
         renderSpotifySidebar();
         showToast('Zapisano ustawienia Spotify PKCE.', 'success');
@@ -2457,17 +2592,25 @@
 
       if ('mediaSession' in navigator) {
         try {
-          navigator.mediaSession.setActionHandler('play', () => setSpotifyPlayback(true));
-          navigator.mediaSession.setActionHandler('pause', () => setSpotifyPlayback(false));
-          navigator.mediaSession.setActionHandler('previoustrack', () => {
+          navigator.mediaSession.setActionHandler('play', async () => {
+            setSpotifyPlayback(true);
+            await sendSpotifyWebApiCommand('play');
+          });
+          navigator.mediaSession.setActionHandler('pause', async () => {
+            setSpotifyPlayback(false);
+            await sendSpotifyWebApiCommand('pause');
+          });
+          navigator.mediaSession.setActionHandler('previoustrack', async () => {
             state.spotifyMixIndex = (state.spotifyMixIndex - 1 + SPOTIFY_MIXES.length) % SPOTIFY_MIXES.length;
             saveState();
             renderSpotifySidebar();
+            await sendSpotifyWebApiCommand('prev');
           });
-          navigator.mediaSession.setActionHandler('nexttrack', () => {
+          navigator.mediaSession.setActionHandler('nexttrack', async () => {
             state.spotifyMixIndex = (state.spotifyMixIndex + 1) % SPOTIFY_MIXES.length;
             saveState();
             renderSpotifySidebar();
+            await sendSpotifyWebApiCommand('next');
           });
         } catch (err) {
           console.warn('Nie udało się zarejestrować akcji MediaSession:', err);
@@ -2542,26 +2685,6 @@
 
       document.getElementById('sport-back-to-plan-btn')?.addEventListener('click', () => switchTab('plan'));
 
-      document.getElementById('sport-add-item-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const nameInput = document.getElementById('sport-item-name');
-        const targetInput = document.getElementById('sport-item-target');
-        const title = nameInput?.value.trim() || '';
-        const target = targetInput?.value.trim() || '';
-        if (!title) return;
-        const sportId = state.selectedSportId;
-        const dayKey = state.selectedSportDayKey;
-        if (!state.sportDayPlans[sportId]) state.sportDayPlans[sportId] = {};
-        if (!Array.isArray(state.sportDayPlans[sportId][dayKey])) state.sportDayPlans[sportId][dayKey] = [];
-        state.sportDayPlans[sportId][dayKey].push({ id: `${sportId}-${dayKey}-${Date.now()}`, title, target, done: false });
-        if (nameInput) nameInput.value = '';
-        if (targetInput) targetInput.value = '';
-        saveState();
-        renderSportView();
-        renderWeeklySchedule();
-        showToast('Dodano punkt do planu dnia.', 'success');
-      });
-
       document.getElementById('save-sport-notes-btn')?.addEventListener('click', () => {
         const notesInput = document.getElementById('sport-notes-input');
         if (!notesInput) return;
@@ -2601,7 +2724,7 @@
         if (copied) {
           showToast('Skopiowano bazę 60 ćwiczeń (JSON) do schowka dla bota!', 'success');
         } else {
-          showToast('Nie udało się skopiować automatycznie — użyj konsoli lub zapisu stanu.', 'warn');
+          showToast('Nie udało się skopiować automatycznie.', 'warn');
         }
       });
 
@@ -2701,6 +2824,7 @@
       window.addEventListener('focus', checkAndHandleDayChange);
       setInterval(checkAndHandleDayChange, 60000);
     }
+
     async function initApp() {
       try {
         loadState();
@@ -2710,6 +2834,9 @@
 
       try {
         await handleSpotifyOAuthCallback();
+        if (state.spotifyAccessToken || state.spotifyRefreshToken) {
+          await syncSpotifyPlayerState();
+        }
       } catch (err) {
         console.warn('Błąd obsługi callbacku Spotify:', err);
       }
