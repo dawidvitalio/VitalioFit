@@ -1708,11 +1708,10 @@
           { sender: 'coach', text: coach.greeting, time: 'Start' },
         ];
       }
-      return state.coachChats[coach.id];
-    }
-
-    // Buduje instrukcję systemową i kontekst dnia dla wybranego trenera AI
-    function buildCoachSystemInstruction(coach) {
+    // Wywołuje Gemini API z wykładniczym wycofaniem, a przy braku łączności generuje dopasowaną odpowiedź lokalną
+    function buildLocalCoachFallbackReply(coach, chatHistory) {
+      const lastUserMsg = [...chatHistory].reverse().find((m) => m && m.sender === 'user')?.text || '';
+      const q = lastUserMsg.toLowerCase();
       const totalKcal = state.meals.reduce((sum, m) => sum + (Number(m.kcal) || 0), 0);
       const totalProtein = Number(
         state.meals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0).toFixed(1)
@@ -1720,16 +1719,19 @@
       const todayKey = getCurrentWeekdayKey();
       const todaySport = getSportById(state.weeklySchedule?.[todayKey] || 'gym');
 
-      return [
-        `Jesteś ${coach.name}, trenerem w aplikacji InfinityApp.`,
-        `Twoja specjalizacja: ${coach.role}.`,
-        `Twój styl rozmowy i pracy: ${coach.style}.`,
-        `Dzisiejszy kontekst użytkownika: woda ${state.waterMl}/${state.waterGoalMl} ml, kalorie ${totalKcal} kcal, białko ${totalProtein} g, dzisiejszy sport: ${todaySport.name}.`,
-        `Odpowiadaj po polsku, konkretnie, naturalnie i po ludzku, jak prawdziwy trener podczas rozmowy — bez lania wody i bez sztywnych list, chyba że użytkownik poprosi o rozpiskę.`,
-      ].join('\n');
+      let advice = `Widzę, że na dziś przypisany masz sport: ${todaySport.name} (${state.waterMl}/${state.waterGoalMl} ml wody, ${totalKcal} kcal, ${totalProtein} g białka). `;
+
+      if (q.includes('plan') || q.includes('trening') || q.includes('rozpis')) {
+        advice += `Na start ułóż prosty szkielet 3–4 dni w tygodniu: 1 główne ćwiczenie złożone (3–4 serie po 6–10 powt. z przerwą 90–120s) + 2–3 ćwiczenia uzupełniające w kontrolowanym tempie (np. 3s opuszczania). Napisz, ile dni w tygodniu możesz trenować i jaki masz sprzęt, a ułożymy konkret.`;
+      } else if (q.includes('wod') || q.includes('pić') || q.includes('kalor') || q.includes('białk') || q.includes('jedz')) {
+        advice += `Masz dziś ${state.waterMl} ml wody i ${totalKcal} kcal (${totalProtein} g białka). Celuj w równe porcje płynów w ciągu dnia oraz pełnowartościowe źródło białka w każdym posiłku — daj znać, jaki masz cel (masa, redukcja czy forma).`;
+      } else {
+        advice += `Jako ${coach.name} (${coach.role}) podpowiadam: skup się na pełnym zakresie ruchu bez szarpania i zapisz ciężar oraz odczucia z serii. Napisz dokładniej, nad czym teraz pracujesz.`;
+      }
+
+      return `${advice} (Tryb offline/lokalny — brak połączenia z chmurą AI).`;
     }
 
-    // Wywołuje Gemini API z wykładniczym wycofaniem przy chwilowych błędach
     async function requestCoachAiReply(coach, chatHistory) {
       const apiKey = '';
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
@@ -1756,8 +1758,7 @@
         },
       };
 
-      const maxRetries = 3;
-      let lastError = null;
+      const maxRetries = 2;
 
       for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
         try {
@@ -1769,7 +1770,7 @@
 
           if (!response.ok) {
             if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
-              await new Promise((resolve) => setTimeout(resolve, 1000 * Math.pow(2, attempt)));
+              await new Promise((resolve) => setTimeout(resolve, 800 * Math.pow(2, attempt)));
               continue;
             }
             throw new Error(`Błąd odpowiedzi API (${response.status})`);
@@ -1782,14 +1783,13 @@
           }
           return replyText;
         } catch (err) {
-          lastError = err;
           if (attempt < maxRetries) {
-            await new Promise((resolve) => setTimeout(resolve, 1000 * Math.pow(2, attempt)));
+            await new Promise((resolve) => setTimeout(resolve, 800 * Math.pow(2, attempt)));
           }
         }
       }
 
-      throw lastError || new Error('Nie udało się uzyskać odpowiedzi trenera');
+      return buildLocalCoachFallbackReply(coach, chatHistory);
     }
 
     function renderCoachesView() {
