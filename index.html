@@ -78,10 +78,10 @@
   <!-- Kontener powiadomień (wyraźnie widoczny ponad paskiem i treścią) -->
   <div id="toast-container" class="fixed top-20 sm:top-5 right-3 left-3 sm:left-auto sm:w-96 z-[80] flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Wewnętrzny pasek skrótów -->
+  <!-- Wewnętrzny pasek skrótów (zawsze kompaktowy: menu + licznik wody) -->
   <div id="dynamic-island-wrapper" class="pt-9 sm:pt-4 px-3">
-    <div id="dynamic-island" class="max-w-2xl mx-auto rounded-[28px] bg-slate-900/95 border border-slate-700/80 shadow-2xl shadow-black/70 backdrop-blur-xl transition-all duration-300">
-      <div id="dynamic-island-compact" class="flex items-center justify-between gap-2 px-3.5 py-2.5 cursor-pointer select-none">
+    <div id="dynamic-island" class="max-w-2xl mx-auto rounded-[28px] bg-slate-900/95 border border-slate-700/80 shadow-2xl shadow-black/70 backdrop-blur-xl">
+      <div id="dynamic-island-compact" class="flex items-center justify-between gap-2 px-3.5 py-2.5 select-none">
         <div class="flex items-center gap-2.5 min-w-0">
           <button
             id="open-sidebar-btn"
@@ -91,51 +91,11 @@
           >
             ☰
           </button>
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
           <span class="text-xs sm:text-sm font-bold text-white truncate">InfinityApp</span>
-          <span id="island-mini-summary" class="text-[11px] sm:text-xs text-slate-300 truncate">0 ml • 0 kcal</span>
+          <span id="island-mini-summary" class="text-xs sm:text-sm font-semibold text-cyan-300 truncate">0 ml</span>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <span id="island-timer-badge" class="hidden text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">00:00</span>
-          <span id="island-expand-label" class="text-[11px] text-slate-400 pr-1">Rozwiń</span>
-        </div>
-      </div>
-
-      <div id="dynamic-island-expanded" class="hidden px-4 pb-4 pt-2 border-t border-slate-800/90 space-y-3">
-        <div class="flex items-center justify-between text-xs text-slate-300">
-          <span class="font-semibold text-slate-200">Podsumowanie dzisiejszego dnia</span>
-          <span id="island-date-label" class="text-slate-400"></span>
-        </div>
-        <div class="grid grid-cols-3 gap-2 text-center">
-          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-2.5">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400">Woda</div>
-            <div id="island-water-val" class="text-xs sm:text-sm font-bold text-cyan-300 mt-0.5">0 ml</div>
-          </div>
-          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-2.5">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400">Kalorie</div>
-            <div id="island-kcal-val" class="text-xs sm:text-sm font-bold text-emerald-300 mt-0.5">0 kcal</div>
-          </div>
-          <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-2.5">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400">Serie</div>
-            <div id="island-sets-val" class="text-xs sm:text-sm font-bold text-amber-300 mt-0.5">0</div>
-          </div>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <button
-            id="island-today-sport-btn"
-            type="button"
-            class="flex-1 py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 text-xs font-semibold transition"
-          >
-            Dzisiejszy sport
-          </button>
-          <button
-            id="island-sidebar-btn"
-            type="button"
-            class="py-2 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition"
-          >
-            Menu boczne
-          </button>
-        </div>
+        <span id="island-timer-badge" class="hidden text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">00:00</span>
       </div>
     </div>
   </div>
@@ -383,8 +343,18 @@
         </div>
 
         <div class="space-y-2 pt-2 border-t border-slate-800/80">
-          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Historia dzisiejszych wpisów</p>
-          <div id="water-history-list" class="space-y-1.5 text-xs text-slate-300"></div>
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Historia dzisiejszych wpisów</p>
+            <button
+              id="water-toggle-history-btn"
+              type="button"
+              aria-expanded="false"
+              class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-300 transition"
+            >
+              Rozwiń
+            </button>
+          </div>
+          <div id="water-history-list" class="hidden space-y-1.5 text-xs text-slate-300"></div>
         </div>
       </div>
 
@@ -548,12 +518,12 @@
               <h3 id="coach-active-title" class="text-sm font-bold text-white">Trener</h3>
               <p id="coach-active-subtitle" class="text-[11px] text-emerald-300/90"></p>
             </div>
-            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-slate-400 border border-slate-800">Czat lokalny</span>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Trener AI</span>
           </div>
           <div id="coach-messages-list" class="space-y-2 max-h-60 overflow-y-auto text-xs pr-1"></div>
           <form id="coach-note-form" class="flex gap-2 pt-1">
             <input id="coach-note-input" type="text" required placeholder="Napisz wiadomość do wybranego trenera..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-emerald-500 focus:outline-none" />
-            <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition shrink-0">Wyślij</button>
+            <button id="coach-send-btn" type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition shrink-0">Wyślij</button>
           </form>
         </div>
       </div>
@@ -690,6 +660,8 @@
     const STORAGE_KEY = 'infinityapp_state_v2';
     // Klucz tymczasowy w sessionStorage do weryfikacji PKCE OAuth
     const SPOTIFY_PKCE_VERIFIER_KEY = 'infinityapp_spotify_pkce_verifier_v1';
+    // Domyślny Client ID aplikacji Spotify
+    const DEFAULT_SPOTIFY_CLIENT_ID = 'D3b596cdd91f49fc97870f9b84b1789a';
 
     const WEEKDAYS = [
       { key: 'mon', label: 'Poniedziałek' },
@@ -1026,9 +998,9 @@
       spotifyPlaying: false,
       spotifyMixIndex: 0,
       spotifyCurrentTrack: '',
-      spotifyClientId: '',
+      spotifyClientId: DEFAULT_SPOTIFY_CLIENT_ID,
       spotifyRedirectUri: '',
-      spotifyConfigCollapsed: false,
+      spotifyConfigCollapsed: true,
       spotifyAccessToken: '',
       spotifyRefreshToken: '',
       spotifyTokenExpiresAt: 0,
@@ -1058,6 +1030,11 @@
     let audioCtx = null;
     let ambientGain = null;
     let ambientOsc = null;
+    // Stan rozwinięcia historii wody (domyślnie zwinięta)
+    let waterHistoryExpanded = false;
+    // Referencja do aktywnego powiadomienia wody, aby nie nawarstwiało się w stosie
+    let activeWaterToastEl = null;
+    let activeWaterToastTimer = null;
 
     function getDefaultSpotifyRedirectUri() {
       try {
@@ -1478,6 +1455,38 @@
       }, 2400);
     }
 
+    // Wyświetla pojedynczy komunikat o wodzie, zastępując poprzedni zamiast tworzyć stos
+    function showWaterToast(message) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      if (activeWaterToastTimer) {
+        clearTimeout(activeWaterToastTimer);
+        activeWaterToastTimer = null;
+      }
+
+      if (activeWaterToastEl && activeWaterToastEl.isConnected) {
+        activeWaterToastEl.textContent = message;
+      } else {
+        const toast = document.createElement('div');
+        toast.className =
+          'toast-anim pointer-events-auto rounded-2xl border px-4 py-2.5 text-xs font-medium shadow-xl bg-cyan-950/95 border-cyan-500/60 text-cyan-200';
+        toast.textContent = message;
+        container.prepend(toast);
+        activeWaterToastEl = toast;
+      }
+
+      activeWaterToastTimer = setTimeout(() => {
+        if (activeWaterToastEl) {
+          const target = activeWaterToastEl;
+          activeWaterToastEl = null;
+          target.style.opacity = '0';
+          target.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => target.remove(), 220);
+        }
+      }, 1800);
+    }
+
     function saveState() {
       try {
         if (typeof window === 'undefined' || !window.localStorage) return;
@@ -1516,9 +1525,13 @@
         if (typeof parsed.spotifyPlaying === 'boolean') state.spotifyPlaying = parsed.spotifyPlaying;
         if (typeof parsed.spotifyMixIndex === 'number') state.spotifyMixIndex = parsed.spotifyMixIndex;
         if (typeof parsed.spotifyCurrentTrack === 'string') state.spotifyCurrentTrack = parsed.spotifyCurrentTrack;
-        if (typeof parsed.spotifyClientId === 'string') state.spotifyClientId = parsed.spotifyClientId;
+        if (typeof parsed.spotifyClientId === 'string') {
+          state.spotifyClientId = parsed.spotifyClientId.trim() || DEFAULT_SPOTIFY_CLIENT_ID;
+        }
         if (typeof parsed.spotifyRedirectUri === 'string') state.spotifyRedirectUri = parsed.spotifyRedirectUri;
-        if (typeof parsed.spotifyConfigCollapsed === 'boolean') state.spotifyConfigCollapsed = parsed.spotifyConfigCollapsed;
+        if (typeof parsed.spotifyConfigCollapsed === 'boolean') {
+          state.spotifyConfigCollapsed = parsed.spotifyConfigCollapsed;
+        }
         if (typeof parsed.spotifyAccessToken === 'string') state.spotifyAccessToken = parsed.spotifyAccessToken;
         if (typeof parsed.spotifyRefreshToken === 'string') state.spotifyRefreshToken = parsed.spotifyRefreshToken;
         if (typeof parsed.spotifyTokenExpiresAt === 'number') state.spotifyTokenExpiresAt = parsed.spotifyTokenExpiresAt;
@@ -1575,19 +1588,13 @@
 
     function updateDynamicIslandSummary() {
       const miniEl = document.getElementById('island-mini-summary');
-      const dateEl = document.getElementById('island-date-label');
-      const waterEl = document.getElementById('island-water-val');
-      const kcalEl = document.getElementById('island-kcal-val');
-      const setsEl = document.getElementById('island-sets-val');
-
       const totalKcal = state.meals.reduce((sum, m) => sum + (Number(m.kcal) || 0), 0);
       const completedSets = getCompletedSetsCount();
 
-      if (miniEl) miniEl.textContent = `${state.waterMl} ml • ${totalKcal} kcal`;
-      if (dateEl) dateEl.textContent = formatPolishDate(new Date());
-      if (waterEl) waterEl.textContent = `${state.waterMl} ml`;
-      if (kcalEl) kcalEl.textContent = `${totalKcal} kcal`;
-      if (setsEl) setsEl.textContent = `${completedSets}`;
+      // W górnym pasku (wyspie) prezentujemy wyłącznie stan wody
+      if (miniEl) miniEl.textContent = `${state.waterMl} ml`;
+      void totalKcal;
+      void completedSets;
       updateIslandTimerBadge();
     }
 
@@ -1603,6 +1610,7 @@
       const barEl = document.getElementById('water-progress-bar');
       const goalInput = document.getElementById('water-goal-input');
       const histEl = document.getElementById('water-history-list');
+      const toggleHistBtn = document.getElementById('water-toggle-history-btn');
 
       if (pctEl) pctEl.textContent = `${pct}%`;
       if (remEl) remEl.textContent = remaining > 0 ? `Pozostało ${remaining} ml` : 'Cel dzienny osiągnięty!';
@@ -1611,7 +1619,14 @@
       if (barEl) barEl.style.width = `${pct}%`;
       if (goalInput && document.activeElement !== goalInput) goalInput.value = String(goal);
 
+      if (toggleHistBtn) {
+        toggleHistBtn.setAttribute('aria-expanded', String(waterHistoryExpanded));
+        const countLabel = state.waterLogs.length ? ` (${state.waterLogs.length})` : '';
+        toggleHistBtn.textContent = waterHistoryExpanded ? 'Zwiń' : `Rozwiń${countLabel}`;
+      }
+
       if (histEl) {
+        histEl.classList.toggle('hidden', !waterHistoryExpanded);
         histEl.innerHTML = state.waterLogs.length
           ? state.waterLogs
               .slice()
@@ -1638,7 +1653,7 @@
       saveState();
       renderWaterView();
       updateDynamicIslandSummary();
-      showToast(`Dodano +${clean} ml wody.`, 'success');
+      showWaterToast(`Dodano +${clean} ml wody (${state.waterMl} ml).`);
     }
 
     function renderCaloriesView() {
@@ -1696,24 +1711,85 @@
       return state.coachChats[coach.id];
     }
 
-    function buildCoachReply(coach, userText) {
-      const clean = userText.toLowerCase();
-      if (coach.category === 'diet') {
-        if (clean.includes('wod') || clean.includes('ml') || clean.includes('pić')) {
-          return `Zapisane! Rozkładaj wodę równomiernie przez cały dzień (masz teraz ${state.waterMl} ml).`;
+    // Buduje instrukcję systemową i kontekst dnia dla wybranego trenera AI
+    function buildCoachSystemInstruction(coach) {
+      const totalKcal = state.meals.reduce((sum, m) => sum + (Number(m.kcal) || 0), 0);
+      const totalProtein = Number(
+        state.meals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0).toFixed(1)
+      );
+      const todayKey = getCurrentWeekdayKey();
+      const todaySport = getSportById(state.weeklySchedule?.[todayKey] || 'gym');
+
+      return [
+        `Jesteś ${coach.name}, trenerem w aplikacji InfinityApp.`,
+        `Twoja specjalizacja: ${coach.role}.`,
+        `Twój styl rozmowy i pracy: ${coach.style}.`,
+        `Dzisiejszy kontekst użytkownika: woda ${state.waterMl}/${state.waterGoalMl} ml, kalorie ${totalKcal} kcal, białko ${totalProtein} g, dzisiejszy sport: ${todaySport.name}.`,
+        `Odpowiadaj po polsku, konkretnie, naturalnie i po ludzku, jak prawdziwy trener podczas rozmowy — bez lania wody i bez sztywnych list, chyba że użytkownik poprosi o rozpiskę.`,
+      ].join('\n');
+    }
+
+    // Wywołuje Gemini API z wykładniczym wycofaniem przy chwilowych błędach
+    async function requestCoachAiReply(coach, chatHistory) {
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const formattedContents = chatHistory
+        .filter((msg) => msg && typeof msg.text === 'string' && msg.text.trim().length > 0 && msg.time !== 'Start')
+        .slice(-14)
+        .map((msg) => ({
+          role: msg.sender === 'user' ? 'user' : 'model',
+          parts: [{ text: msg.text.trim() }],
+        }));
+
+      if (!formattedContents.length) {
+        formattedContents.push({
+          role: 'user',
+          parts: [{ text: 'Cześć, zaczynamy rozmowę.' }],
+        });
+      }
+
+      const payload = {
+        contents: formattedContents,
+        systemInstruction: {
+          parts: [{ text: buildCoachSystemInstruction(coach) }],
+        },
+      };
+
+      const maxRetries = 3;
+      let lastError = null;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+              await new Promise((resolve) => setTimeout(resolve, 1000 * Math.pow(2, attempt)));
+              continue;
+            }
+            throw new Error(`Błąd odpowiedzi API (${response.status})`);
+          }
+
+          const result = await response.json();
+          const replyText = result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (!replyText) {
+            throw new Error('Brak treści odpowiedzi od modelu');
+          }
+          return replyText;
+        } catch (err) {
+          lastError = err;
+          if (attempt < maxRetries) {
+            await new Promise((resolve) => setTimeout(resolve, 1000 * Math.pow(2, attempt)));
+          }
         }
-        return 'Świetny krok. Pilnuj regularnych posiłków i białka — jeśli chcesz, podaj orientacyjną kaloryczność dnia.';
       }
-      if (coach.category === 'endurance') {
-        if (clean.includes('interwa') || clean.includes('tempo') || clean.includes('bieg')) {
-          return 'Przy interwałach i tempie trzymaj kontrolę oddechu i nie zaczynaj zbyt mocno w pierwszych minutach.';
-        }
-        return 'Upewnij się, że masz solidną rozgrzewkę i zaplanowany czas na wyciszenie po treningu.';
-      }
-      if (clean.includes('ciężar') || clean.includes('kg') || clean.includes('serii') || clean.includes('serie')) {
-        return 'Notuję! Kontroluj pełen zakres ruchu i rób sensowne przerwy (np. 60–120 s), żeby utrzymać jakość serii.';
-      }
-      return `Przyjęte (${coach.name.split(' ')[0]}). Jak oceniasz dziś swoje siły od 1 do 10 i co jest głównym celem tej sesji?`;
+
+      throw lastError || new Error('Nie udało się uzyskać odpowiedzi trenera');
     }
 
     function renderCoachesView() {
@@ -1910,7 +1986,7 @@
         loginBtn.textContent = isConnected ? 'Wyloguj' : 'Zaloguj Spotify';
       }
       if (clientIdInput && document.activeElement !== clientIdInput) {
-        clientIdInput.value = state.spotifyClientId || '';
+        clientIdInput.value = state.spotifyClientId || DEFAULT_SPOTIFY_CLIENT_ID;
       }
       if (redirectInput && document.activeElement !== redirectInput) {
         redirectInput.value = state.spotifyRedirectUri || getDefaultSpotifyRedirectUri();
@@ -2431,10 +2507,6 @@
     }
 
     function bindEvents() {
-      const islandCompact = document.getElementById('dynamic-island-compact');
-      const islandExpanded = document.getElementById('dynamic-island-expanded');
-      const islandExpandLabel = document.getElementById('island-expand-label');
-
       document.getElementById('open-sidebar-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         openSidebar(true);
@@ -2456,20 +2528,10 @@
         }
       });
 
-      islandCompact?.addEventListener('click', (e) => {
-        if (e.target.closest('#open-sidebar-btn')) return;
-        if (!islandExpanded) return;
-        const isOpen = !islandExpanded.classList.contains('hidden');
-        islandExpanded.classList.toggle('hidden', isOpen);
-        if (islandExpandLabel) islandExpandLabel.textContent = isOpen ? 'Rozwiń' : 'Zwiń';
+      document.getElementById('water-toggle-history-btn')?.addEventListener('click', () => {
+        waterHistoryExpanded = !waterHistoryExpanded;
+        renderWaterView();
       });
-
-      document.getElementById('island-today-sport-btn')?.addEventListener('click', () => {
-        const todayKey = getCurrentWeekdayKey();
-        openSportView(state.weeklySchedule[todayKey] || 'gym', todayKey);
-      });
-
-      document.getElementById('island-sidebar-btn')?.addEventListener('click', () => openSidebar(true));
 
       document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -2508,35 +2570,65 @@
         const nameInp = document.getElementById('meal-name-input');
         const kcalInp = document.getElementById('meal-kcal-input');
         const protInp = document.getElementById('meal-protein-input');
+
         const name = nameInp?.value.trim() || '';
         const kcal = Math.max(1, Number(kcalInp?.value) || 0);
         const protein = Math.max(0, Number(protInp?.value) || 0);
-        if (!name || !kcal) return;
+        if (!name || kcal <= 0) return;
+
         state.meals.push({ name, kcal, protein });
         if (nameInp) nameInp.value = '';
         if (kcalInp) kcalInp.value = '';
         if (protInp) protInp.value = '';
+
         saveState();
         renderCaloriesView();
         renderWaterView();
         updateDynamicIslandSummary();
-        showToast('Dodano posiłek.', 'success');
+        showToast(`Dodano posiłek: ${name} (${kcal} kcal).`, 'success');
       });
 
-      document.getElementById('coach-note-form')?.addEventListener('submit', (e) => {
+      document.getElementById('coach-note-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const inp = document.getElementById('coach-note-input');
+        const sendBtn = document.getElementById('coach-send-btn');
         const txt = inp?.value.trim() || '';
-        if (!txt) return;
+        if (!txt || sendBtn?.disabled) return;
+
         const activeCoach = COACHES.find((c) => c.id === state.selectedCoachId) || COACHES[0];
         const chatList = getCoachMessages(activeCoach);
         const nowTime = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' }).format(new Date());
 
         chatList.push({ sender: 'user', text: txt, time: nowTime });
-        chatList.push({ sender: 'coach', text: buildCoachReply(activeCoach, txt), time: nowTime });
         if (inp) inp.value = '';
+        if (sendBtn) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = '...';
+        }
         saveState();
         renderCoachesView();
+
+        try {
+          const aiReply = await requestCoachAiReply(activeCoach, chatList);
+          const replyTime = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+          chatList.push({ sender: 'coach', text: aiReply, time: replyTime });
+        } catch (err) {
+          console.warn('Błąd odpowiedzi trenera AI:', err);
+          const fallbackTime = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+          chatList.push({
+            sender: 'coach',
+            text: 'Nie udało się teraz połączyć z asystentem AI. Spróbuj ponownie za chwilę.',
+            time: fallbackTime,
+          });
+          showToast('Problem z połączeniem z trenerem AI.', 'warn');
+        } finally {
+          if (sendBtn) {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Wyślij';
+          }
+          saveState();
+          renderCoachesView();
+        }
       });
 
       document.getElementById('spotify-play-btn')?.addEventListener('click', async () => {
@@ -2571,7 +2663,7 @@
       document.getElementById('spotify-save-config-btn')?.addEventListener('click', () => {
         const cidInput = document.getElementById('spotify-client-id-input');
         const redInput = document.getElementById('spotify-redirect-uri-input');
-        state.spotifyClientId = (cidInput?.value || '').trim();
+        state.spotifyClientId = (cidInput?.value || '').trim() || DEFAULT_SPOTIFY_CLIENT_ID;
         state.spotifyRedirectUri = (redInput?.value || '').trim() || getDefaultSpotifyRedirectUri();
         if (state.spotifyClientId) {
           state.spotifyConfigCollapsed = true;
